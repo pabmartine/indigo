@@ -81,7 +81,7 @@
     </div>
 
     <!-- Grid View -->
-    <div *ngIf="!isListView" class="books-grid">
+    <div *ngIf="!isListView" #catalogGrid class="books-grid">
       <div *ngFor="let book of books || []; trackBy: trackByBookId" class="book-item" (click)="showDetails(book)">
         <div class="book-cover-container">
           <app-book-cover [title]="book.title"
@@ -112,6 +112,7 @@
           </div>
         </div>
       </div>
+      <div class="catalog-sentinel" [hidden]="!isMobileGrid" aria-hidden="true"></div>
     </div>
 
     <!-- List View -->
@@ -156,7 +157,7 @@
         </div>
       </div>
     </cdk-virtual-scroll-viewport>
-    <div *ngIf="!isListView && total" class="library-catalog-footer">
+    <div *ngIf="!loadsMoreOnScroll && total" class="library-catalog-footer">
       <span>Mostrando {{ firstBook + 1 }}–{{ firstBook + books.length }} de {{ total | number }} libros</span>
       <p-paginator [first]="firstBook" [rows]="size" [totalRecords]="total" [pageLinkSize]="3"
                    (onPageChange)="changePage($event.page)"></p-paginator>

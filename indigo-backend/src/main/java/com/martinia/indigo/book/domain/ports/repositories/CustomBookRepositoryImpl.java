@@ -165,7 +165,8 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 	@Override
 	public List<BookMongoEntity> findSummary(Search search, int page, int size, String sort, String order) {
 		Sort sorting = Sort.by(resolveDirection(order), resolveSortField(sort));
-		if ("title".equals(sort) || ("pubDate".equals(sort) && search != null && StringUtils.isNotBlank(search.getAuthor()))) {
+		if ("title".equals(sort) || ("pubDate".equals(sort) && search != null
+				&& (StringUtils.isNotBlank(search.getAuthor()) || StringUtils.isNotBlank(search.getExactAuthor())))) {
 			// Keep pages stable when titles or publication dates are equal.
 			sorting = sorting.and(Sort.by(resolveDirection(order), "_id"));
 		}
@@ -447,6 +448,14 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 
 			if (StringUtils.isNotBlank(search.getAuthor())) {
 				criterias.add(BookSearchIndex.author(search.getAuthor()));
+			}
+
+			if (StringUtils.isNotBlank(search.getExactAuthor())) {
+				String author = search.getExactAuthor();
+				// EPUB imports historically consolidate this credit under one author record.
+				criterias.add("AA. VV.".equals(author)
+						? Criteria.where("authors").in(author, "VV., AA.")
+						: Criteria.where("authors").is(author));
 			}
 
 			if (search.getIni() != null) {

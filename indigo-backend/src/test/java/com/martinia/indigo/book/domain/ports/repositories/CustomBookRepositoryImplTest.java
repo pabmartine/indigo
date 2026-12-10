@@ -209,6 +209,26 @@ verify(mongoTemplate).find(query, BookMongoEntity.class);
 	}
 
 	@Test
+	void exactAuthorBibliographyUsesStoredNamesEvenDuringSearchBackfill() {
+		org.springframework.test.util.ReflectionTestUtils.setField(
+				customBookRepository, "searchIndex", new BookSearchIndex(mongoTemplate));
+		var search = new Search();
+		search.setExactAuthor("A. A. Attanasio");
+		search.setLanguages(List.of("es"));
+
+		customBookRepository.findSummaryPage(search, 0, 24, "pubDate", "desc");
+
+		var query = org.mockito.ArgumentCaptor.forClass(Query.class);
+		verify(mongoTemplate).find(query.capture(), org.mockito.ArgumentMatchers.eq(BookMongoEntity.class));
+		var expected = new Query(new Criteria().andOperator(
+				Criteria.where("authors").is("A. A. Attanasio"),
+				Criteria.where("languages").in(List.of("es", "spa"))));
+		assertEquals(expected.getQueryObject(), query.getValue().getQueryObject());
+		assertEquals(new org.bson.Document("pubDate", -1).append("_id", -1), query.getValue().getSortObject());
+		assertEquals(null, query.getValue().getHint());
+	}
+
+	@Test
 	void resetLastMetadataSyncForIncompleteUnsetsColumn() {
 		customBookRepository.resetLastMetadataSyncForIncomplete();
 		var queryCaptor = org.mockito.ArgumentCaptor.forClass(Query.class);

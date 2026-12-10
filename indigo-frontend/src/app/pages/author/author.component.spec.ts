@@ -68,6 +68,9 @@ describe('Author detail content', () => {
     const component = fixture.componentInstance;
     component.showDetails({ id: '1', name: 'First author' });
     expect(books.getAllSummaryPage.calls.mostRecent().args.slice(1)).toEqual([0, 24, 'pubDate', 'desc']);
+    expect(books.getAllSummaryPage.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      exactAuthor: 'First author', languages: ['es']
+    }));
     expect(component.books.length).toBe(24);
 
     component.getAll();

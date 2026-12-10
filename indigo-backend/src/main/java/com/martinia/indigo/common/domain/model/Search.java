@@ -18,6 +18,8 @@ public class Search implements Serializable {
 
 	private String title;
 	private String author;
+	@io.swagger.v3.oas.annotations.media.Schema(description = "Exact catalog author name for a bibliography. Can be combined with language filters.")
+	private String exactAuthor;
 	private Date ini;
 	private Date end;
 	private Integer min;
@@ -29,7 +31,7 @@ public class Search implements Serializable {
 
 	public boolean isEmpty() {
 		boolean ret = false;
-		if (StringUtils.isEmpty(this.path) && StringUtils.isEmpty(this.title) && StringUtils.isEmpty(this.author) && ini == null
+		if (StringUtils.isEmpty(this.path) && StringUtils.isEmpty(this.title) && StringUtils.isEmpty(this.author) && StringUtils.isBlank(exactAuthor) && ini == null
 				&& end == null && min == null && max == null && serie == null && CollectionUtils.isEmpty(selectedTags)) {
 			ret = true;
 		}

@@ -289,3 +289,8 @@
     margin-top: 1rem;
   }
 }
+
+.catalog-sentinel {
+  grid-column: 1 / -1;
+  height: 1px;
+}

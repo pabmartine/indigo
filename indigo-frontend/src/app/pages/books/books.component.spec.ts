@@ -15,7 +15,7 @@ describe('Book search requests', () => {
     const auth: any = { getCurrentUser: () => ({ username: '', languageBooks: ['es'] }) };
     component = new BooksComponent(service, {} as any, {} as any, {} as any,
       { clear() {}, add() {} } as any, { instant: (key: string) => key } as any, {} as any,
-      { detectChanges() {} } as any, auth, {} as any, {} as any);
+      { detectChanges() {} } as any, auth, {} as any, {} as any, {} as any);
     component.adv_search = {title: 'old'};
   });
   afterEach(() => { component.ngOnDestroy(); sessionStorage.removeItem('books_order'); });
@@ -40,4 +40,20 @@ describe('Book search requests', () => {
     requests[1].next({items: [{id: 'new-sort'}], total: 1});
     expect(component.books.map((book: any) => book.id)).toEqual(['new-sort']);
   });
+
+  it('appends pages in the mobile grid and stops at the total', () => {
+    component.isMobileGrid = true;
+    component.getAll();
+    requests[0].next({ items: [{ id: 'first' }], total: 2 });
+    component.onScroll();
+    component.onScroll();
+    expect(page).toHaveBeenCalledTimes(2);
+    expect(page.calls.mostRecent().args[1]).toBe(1);
+
+    requests[1].next({ items: [{ id: 'second' }], total: 2 });
+    component.onScroll();
+    expect(component.books.map((book: any) => book.id)).toEqual(['first', 'second']);
+    expect(page).toHaveBeenCalledTimes(2);
+  });
+
 });

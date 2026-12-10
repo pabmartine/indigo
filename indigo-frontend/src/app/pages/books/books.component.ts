@@ -6,6 +6,9 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  ElementRef,
+  HostListener,
+  NgZone,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -25,6 +28,7 @@ import { DetailComponent } from "src/app/pages/detail/detail.component"
 import { AuthorComponent } from "../author/author.component"
 import { AuthorService } from "src/app/services/author.service"
 import { AuthStateService } from "src/app/services/auth-state.service"
+import { CatalogViewport } from 'src/app/utils/catalog-viewport'
 import { ImageService } from 'src/app/utils/image.service'
 
 // Interfaz para libros con imagen temporal
@@ -42,6 +46,20 @@ interface BookWithTempImage extends Book {
 export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   @ViewChild(DetailComponent) detailComponent: DetailComponent
   @ViewChild(AuthorComponent) authorComponent: AuthorComponent
+
+  private catalogViewport?: CatalogViewport
+
+  @ViewChild('catalogGrid') set catalogGrid(grid: ElementRef<HTMLElement> | undefined) {
+    this.catalogViewport?.destroy()
+    this.catalogViewport = undefined
+    if (!grid || typeof IntersectionObserver === 'undefined' || typeof ResizeObserver === 'undefined') return
+
+    const sentinel = grid.nativeElement.querySelector<HTMLElement>('.catalog-sentinel')!
+    this.catalogViewport = new CatalogViewport(grid.nativeElement, sentinel, () => {
+      if (this.isMobileGrid) this.ngZone.run(() => this.onScroll())
+    })
+    this.ngZone.runOutsideAngular(() => this.catalogViewport!.start())
+  }
 
   books: BookWithTempImage[] = []
   favorites: BookWithTempImage[] = []
@@ -88,6 +106,22 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   showDetail = false
   showAuthorDetail = false
   isListView = false
+  isMobileGrid = false
+
+  get loadsMoreOnScroll(): boolean {
+    return this.isListView || this.isMobileGrid
+  }
+
+  @HostListener('window:resize')
+  updateMobileGrid(): void {
+    const mobile = window.innerWidth <= 600
+    if (mobile === this.isMobileGrid) return
+    this.isMobileGrid = mobile
+    if (!this.isListView) {
+      this.books = []
+      this.changePage(0)
+    }
+  }
   isScrolling = false
   listItemSize = 210
 
@@ -103,6 +137,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     private authState: AuthStateService,
     private imageService: ImageService,
     public reading: CurrentReadingService,
+    private ngZone: NgZone,
   ) {
     this.initializeUser()
     this.initializeScreenSize()
@@ -140,6 +175,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngOnDestroy() {
+    this.catalogViewport?.destroy()
     this.destroy$.next()
     this.destroy$.complete()
     this.searchChanged$.complete()
@@ -164,7 +200,8 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private initializeScreenSize(): void {
     if (typeof window !== 'undefined') {
-      if (window.screen.width < 640) {
+      this.isMobileGrid = window.innerWidth <= 600
+      if (this.isMobileGrid) {
         this.size = 10
         this.listItemSize = 190
       } else if (window.screen.width < 1024) {
@@ -456,11 +493,11 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
     if (this.bookCache.has(cacheKey)) {
       const cachedData = this.bookCache.get(cacheKey)!
-      if (!this.isListView) this.books = []
-      Array.prototype.push.apply(this.books, cachedData)
+      this.books = this.loadsMoreOnScroll ? [...this.books, ...cachedData] : [...cachedData]
       this.page++
       this.cdr.detectChanges()
       this.restoreScrollPosition()
+      this.catalogViewport?.refresh()
       return
     }
 
@@ -475,12 +512,12 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
           const data = response.items || []
           const lastPage = Math.max(0, Math.ceil(this.total / this.size) - 1)
-          if (!data.length && !this.isListView && this.page > lastPage) {
+          if (!data.length && !this.loadsMoreOnScroll && this.page > lastPage) {
             this.changePage(lastPage)
             return
           }
           if (!data.length) {
-            if (!this.isListView || this.page === 0) this.books = []
+            if (!this.loadsMoreOnScroll || this.page === 0) this.books = []
             this.cdr.detectChanges()
             this.isScrolling = false
             return
@@ -505,14 +542,14 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
             return processedBook
           })
 
-          if (!this.isListView) this.books = []
-          Array.prototype.push.apply(this.books, booksWithTempData)
+          this.books = this.loadsMoreOnScroll ? [...this.books, ...booksWithTempData] : booksWithTempData
           this.page++
           this.cdr.detectChanges()
           this.restoreScrollPosition()
 
           this.storeInCache(cacheKey, booksWithTempData)
           this.isScrolling = false
+          this.catalogViewport?.refresh()
         },
         error: (error) => {
           console.error("Error fetching books:", error)

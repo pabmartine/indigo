@@ -13,6 +13,7 @@ export class Search {
         public selectedTags?: string[],
         public path?: string,
         public languages?: string[],
+        public exactAuthor?: string,
 
         ) {
     }

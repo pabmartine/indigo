@@ -234,8 +234,8 @@ export class AuthorComponent implements OnDestroy {
     this.showExpandBooks = false;
 
     this.adv_search = new Search();
-    this.adv_search.author = this.selected.name;
-    this.adv_search.languages = normalizeBookLanguages(this.user.languageBooks);
+    this.adv_search.exactAuthor = this.selected.name;
+    this.adv_search.languages = normalizeBookLanguages(this.user.languageBooks?.length ? this.user.languageBooks : this.authState.getLanguageBooks());
 
     this.getAll();
   }
@@ -269,6 +269,7 @@ export class AuthorComponent implements OnDestroy {
       error: (error) => {
         this.isLoadingBooks = false;
         this.booksLoadFailed = true;
+        this.cdr.markForCheck();
         console.log(error);
         this.messageService.clear();
         this.messageService.add({
