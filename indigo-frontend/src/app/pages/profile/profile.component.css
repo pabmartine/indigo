@@ -40,10 +40,10 @@
 
 /* Container for the book cover image */
 .book-cover-container {
-  border-radius: 8px;
+  border-radius: 0;
   width: 100%;
-  padding-top: 150%; /* Aspect ratio for the cover */
   position: relative;
+  overflow: visible;
 }
 
 .book-cover {

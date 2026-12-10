@@ -90,13 +90,17 @@ export class SettingsComponent implements OnInit, OnDestroy {
     {all: false, title: 'Sin opiniones', description: 'Completar solo los libros que todavía no tienen opiniones'}
   ];
   hasReviewRun(all: boolean): boolean { return this.reviewQueue.status !== 'IDLE' && this.reviewQueue.all === all; }
+  showsReviewProgress(all: boolean): boolean {
+    return this.hasReviewRun(all) && (this.reviewQueue.status !== 'COMPLETED' ||
+      this.reviewQueueActive || !!this.reviewQueue.failedBooks);
+  }
   isReviewActive(all: boolean): boolean { return this.hasReviewRun(all) && this.reviewQueueActive; }
   reviewStatus(all: boolean): string {
     if (!this.reviewQueueLoaded) return 'Cargando';
-    return this.hasReviewRun(all) ? this.reviewQueueState : 'Sin iniciar';
+    return this.showsReviewProgress(all) ? this.reviewQueueState : 'Sin iniciar';
   }
   reviewProgress(all: boolean): number {
-    if (!this.hasReviewRun(all) || !this.reviewQueue.total) return 0;
+    if (!this.showsReviewProgress(all) || !this.reviewQueue.total) return 0;
     return Math.min(100, Math.max(0, Math.round(1000 * (this.reviewQueue.processed || 0) / this.reviewQueue.total) / 10));
   }
   toggleReview(all: boolean): void {

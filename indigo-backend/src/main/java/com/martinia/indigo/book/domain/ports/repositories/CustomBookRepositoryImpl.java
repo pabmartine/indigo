@@ -164,8 +164,12 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 
 	@Override
 	public List<BookMongoEntity> findSummary(Search search, int page, int size, String sort, String order) {
-		Query query = buildSearchQuery(search)
-				.with(PageRequest.of(page, size, Sort.by(resolveDirection(order), resolveSortField(sort))));
+		Sort sorting = Sort.by(resolveDirection(order), resolveSortField(sort));
+		if ("title".equals(sort) || ("pubDate".equals(sort) && search != null && StringUtils.isNotBlank(search.getAuthor()))) {
+			// Keep pages stable when titles or publication dates are equal.
+			sorting = sorting.and(Sort.by(resolveDirection(order), "_id"));
+		}
+		Query query = buildSearchQuery(search).with(PageRequest.of(page, size, sorting));
 		query.fields().include("_id").include("title").include("path").include("serie")
 				.include("pubDate").include("pages").include("rating").include("authors")
 				.include("tags").include("languages");

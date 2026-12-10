@@ -1,0 +1,33 @@
+<div class="book-cover-frame">
+  <div class="book-scene"
+       [attr.tabindex]="focusable ? 0 : null"
+       [attr.aria-label]="computedAriaLabel">
+    <div class="book-3d">
+      <div class="book-back-face" aria-hidden="true"></div>
+      <div class="book-pages-edge" aria-hidden="true"></div>
+      <div class="book-spine-edge" aria-hidden="true"></div>
+      <div class="book-edge-horizontal book-edge-top" aria-hidden="true"></div>
+      <div class="book-edge-horizontal book-edge-bottom" aria-hidden="true"></div>
+      <div class="book-cover-face">
+        <div class="library-type-cover" *ngIf="showTypeCover" aria-hidden="true">
+          <small>INDIGO</small>
+          <strong>{{ title }}</strong>
+          <span>{{ author }}</span>
+        </div>
+        <img *ngIf="useLazyImage"
+             class="book-cover-img"
+             [appLazyImage]="image"
+             [lazySource]="lazySource"
+             [lazyPlaceholder]="lazyPlaceholder"
+             (lazyLoaded)="lazyLoaded.emit($event)"
+             [alt]="title || 'Book'" />
+        <img *ngIf="!useLazyImage"
+             class="book-cover-img"
+             [src]="effectiveSrc"
+             (error)="onStaticImageError()"
+             [alt]="title || 'Book'" />
+        <ng-content></ng-content>
+      </div>
+    </div>
+  </div>
+</div>

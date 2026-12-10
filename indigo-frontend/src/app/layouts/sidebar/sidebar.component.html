@@ -1,18 +1,35 @@
-<p-sidebar [(visible)]="show" styleClass="sidebar" [modal]="false"  [showCloseIcon]=false>
-    <div class="sb-menu">
-        <div class="layout-menu">
-            <p-menu [model]="items"></p-menu>
-            <p-menu [model]="others"></p-menu>
-        </div>
-    </div>
-</p-sidebar>
+<button *ngIf="show" type="button" class="library-scrim" (click)="dismiss.emit()"
+        [attr.aria-label]="'locale.library.closeNavigation' | translate"></button>
+<aside id="library-navigation" class="library-sidebar" [class.library-sidebar-open]="show"
+       (keydown.escape)="dismiss.emit()">
+  <a class="library-brand" routerLink="/recommendations" (click)="dismiss.emit()">
+    <span aria-hidden="true">i</span> indigo
+  </a>
 
-<div class="sidebar2">
-    <div class="menu">
-        <p-card>
-            <ul class="layout-menu">
-                <p-menu [model]="items"></p-menu>
-            </ul>
-        </p-card>
-    </div>
-</div>
+  <nav [attr.aria-label]="'locale.library.name' | translate">
+    <small class="library-rail-label">Tu espacio</small>
+    <ng-container *ngFor="let item of items">
+      <hr *ngIf="item.separator"><small *ngIf="item.separator" class="library-rail-label">Herramientas</small>
+      <a *ngIf="!item.separator && item.visible !== false"
+         class="library-nav-link" [routerLink]="item.routerLink"
+         routerLinkActive="library-nav-active" ariaCurrentWhenActive="page"
+         (click)="dismiss.emit()">
+        <i [class]="item.icon" aria-hidden="true"></i>
+        {{ item.label }}
+      </a>
+    </ng-container>
+  </nav>
+
+  <div class="library-sidebar-account">
+    <section class="reading-mini">
+      <div class="mini-heading">LEYENDO AHORA</div>
+      <ng-container *ngIf="reading.current as current; else emptyReading">
+        <div class="library-mini-book"><span class="library-mini-cover" aria-hidden="true">{{ current.title }}</span><div><strong>{{ current.title }}</strong><small>{{ current.author }}</small></div></div>
+        <progress *ngIf="current.percent !== null" [value]="current.percent" max="100"></progress>
+        <small *ngIf="current.percent !== null">{{ current.percent }}%</small>
+        <a routerLink="/books" [queryParams]="{resume: current.id}" (click)="dismiss.emit()">Continuar leyendo ›</a>
+      </ng-container>
+      <ng-template #emptyReading><p>Abre un EPUB para guardar tu lectura aquí.</p></ng-template>
+    </section>
+  </div>
+</aside>

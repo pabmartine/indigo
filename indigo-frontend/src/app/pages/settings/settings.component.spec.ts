@@ -111,6 +111,20 @@ describe('Settings metadata processes', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it('resets the review progress after a successful run and retains its date', () => {
+    component.reviewQueueLoaded = true;
+    const createdAt = '2026-10-16T13:49:00Z';
+    component.reviewQueue = { status: 'COMPLETED', all: false, processed: 11, total: 10, createdAt };
+    expect(component.reviewStatus(false)).toBe('Sin iniciar');
+    expect(component.reviewProgress(false)).toBe(0);
+    expect(component.hasReviewRun(false)).toBeTrue();
+    expect(component.reviewQueue.createdAt).toBe(createdAt);
+
+    component.reviewQueue.failedBooks = 1;
+    expect(component.reviewStatus(false)).toBe('Con pendientes');
+    expect(component.showsReviewProgress(false)).toBeTrue();
+  });
+
   it('rejects invalid review intervals before sending a request', () => {
     component.reviewQueueLoaded = true;
     service.configureReviewQueue = jasmine.createSpy();

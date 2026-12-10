@@ -3,17 +3,16 @@ package com.martinia.indigo.book.application.favorite;
 import com.martinia.indigo.book.domain.model.Book;
 import com.martinia.indigo.book.domain.ports.repositories.BookRepository;
 import com.martinia.indigo.book.domain.ports.usecases.favorite.FindFavoriteBooksUseCase;
+import com.martinia.indigo.book.infrastructure.mongo.entities.BookMongoEntity;
 import com.martinia.indigo.book.infrastructure.mongo.mappers.BookMongoMapper;
 import com.martinia.indigo.user.domain.ports.repositories.UserRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 
 import jakarta.annotation.Resource;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
 @Service
 @Transactional
@@ -30,18 +29,16 @@ public class FindFavoriteBooksUseCaseImpl implements FindFavoriteBooksUseCase {
 
 	@Override
 	public List<Book> getFavoriteBooks(String user) {
-		return userRepository.findByUsername(user).map(userEntity -> {
-			List<String> books = userEntity.getFavoriteBooks();
-			List<Book> ret = new ArrayList<>(books != null ? books.size() : 0);
-			if (!CollectionUtils.isEmpty(books)) {
-				books.forEach(book -> ret.add(findBook(book)));
-			}
-			return ret;
-		}).orElse(Collections.emptyList());
-	}
+		List<String> paths = userRepository.findByUsername(user)
+				.map(entity -> entity.getFavoriteBooks()).orElseGet(List::of);
+		if (paths.isEmpty()) {
+			return List.of();
+		}
 
-	private Book findBook(String path) {
-		return bookRepository.findByPath(path).map(book -> bookMongoMapper.entity2Domain(book)).orElse(null);
+		Map<String, Book> booksByPath = new HashMap<>();
+		for (BookMongoEntity entity : bookRepository.findByPathIn(paths)) {
+			booksByPath.put(entity.getPath(), bookMongoMapper.entity2Domain(entity));
+		}
+		return paths.stream().map(booksByPath::get).toList();
 	}
-
 }

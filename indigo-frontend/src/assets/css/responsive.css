@@ -374,7 +374,7 @@
 
   /* Ajustes de componentes específicos */
   .book-cover-container {
-    height: 220px !important;
+    height: auto !important;
     max-width: 160px !important;
   }
 

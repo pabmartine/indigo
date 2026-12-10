@@ -1,5 +1,16 @@
 {
 	"locale": {
+		"library": {
+			"name": "Mitt bibliotek",
+			"navigation": "Öppna navigering",
+			"closeNavigation": "Stäng navigering",
+			"clearSearch": "Rensa sökning",
+			"featured": "Utvald läsning",
+			"openBook": "Öppna bok",
+			"view": "Katalogvy",
+			"grid": "Rutnät",
+			"list": "Lista"
+		},
 		"header": {
 			"title": "INDIGO",
 			"user": "User",

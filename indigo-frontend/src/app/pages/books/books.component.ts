@@ -1,3 +1,4 @@
+import { CurrentReadingService } from 'src/app/services/current-reading.service';
 import { normalizeBookLanguages } from 'src/app/utils/book-languages';
 import { Location } from "@angular/common"
 import {
@@ -5,8 +6,6 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  ElementRef,
-  NgZone,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -43,7 +42,6 @@ interface BookWithTempImage extends Book {
 export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   @ViewChild(DetailComponent) detailComponent: DetailComponent
   @ViewChild(AuthorComponent) authorComponent: AuthorComponent
-  @ViewChild("scrollSentinel") scrollSentinel?: ElementRef<HTMLDivElement>
 
   books: BookWithTempImage[] = []
   favorites: BookWithTempImage[] = []
@@ -55,7 +53,8 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   total = 0
 
   private page: number = 0
-  private size: number = 20
+  size = 20
+  firstBook = 0
   private sort: string = 'id'
   private order: string = 'desc'
 
@@ -81,7 +80,6 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   private readonly maxCacheEntries = 5
   private favoritesCache: BookWithTempImage[] | null = null
   private filtersKey: string = "default"
-  private scrollObserver?: IntersectionObserver
   private ignoreNextRouteSearch = false
 
   private destroy$ = new Subject<void>()
@@ -104,7 +102,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     private cdr: ChangeDetectorRef,
     private authState: AuthStateService,
     private imageService: ImageService,
-    private ngZone: NgZone,
+    public reading: CurrentReadingService,
   ) {
     this.initializeUser()
     this.initializeScreenSize()
@@ -126,7 +124,19 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    this.setupScrollObserver()
+    this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      const id = params.get('resume')
+      if (!id || id !== this.reading?.current?.id) return
+      this.bookService.getBookId(id).pipe(takeUntil(this.destroy$)).subscribe({
+        next: book => {
+          if (!book?.path) return
+          this.showDetails(book)
+          this.detailComponent.viewEpub()
+          this.router.navigate([], { relativeTo: this.route, queryParams: { resume: null }, queryParamsHandling: 'merge', replaceUrl: true })
+        },
+        error: () => this.messageService.add({ severity: 'error', detail: this.translate.instant('locale.books.detail.view.error') })
+      })
+    })
   }
 
   ngOnDestroy() {
@@ -137,7 +147,6 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     if (this.favoritesCache) {
       this.favoritesCache = null
     }
-    this.scrollObserver?.disconnect()
   }
 
   private initializeUser(): void {
@@ -171,8 +180,9 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   private initializeDefaults(): void {
     this.adv_search = null
     this.authorInfo = null
-    this.title = 'Books'
+    this.title = this.translate.instant('locale.books.title')
     this.page = 0
+    this.firstBook = 0
     this.sort = 'id'
     this.order = 'desc'
     this.selectedSort = 'id,desc'
@@ -330,26 +340,6 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
-  private setupScrollObserver(): void {
-    if (!this.scrollSentinel || typeof window === "undefined") {
-      return
-    }
-
-    this.ngZone.runOutsideAngular(() => {
-      this.scrollObserver?.disconnect()
-      this.scrollObserver = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) {
-            this.ngZone.run(() => this.onScroll())
-          }
-        },
-        { rootMargin: "400px 0px" }
-      )
-
-      this.scrollObserver.observe(this.scrollSentinel.nativeElement)
-    })
-  }
-
   private restoreScrollPosition(): void {
     const storedPosition = sessionStorage.getItem("position")
     if (!storedPosition) {
@@ -373,6 +363,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     }
 
     this.page = 0
+    this.firstBook = 0
     this.books.length = 0
     this.resetCache()
     this.getAll()
@@ -431,7 +422,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     try {
       if (this.isGlobalSearch(this.adv_search)) {
         searchContext = this.adv_search?.path || ''
-        this.title = `Search results ${searchContext} (${this.total})`
+        this.title = this.translate.instant('locale.books.search_results') + searchContext + ' (' + this.total + ')'
       } else if (this.isAuthorSearch(this.adv_search)) {
         searchContext = this.authorInfo ? this.authorInfo.name : (this.adv_search?.author || '')
         this.title = `Books by ${searchContext} (${this.total})`
@@ -442,11 +433,11 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
         searchContext = this.adv_search?.serie || ''
         this.title = `Books in series ${searchContext} (${this.total})`
       } else {
-        this.title = `Books (${this.total})`
+        this.title = this.translate.instant('locale.books.title') + ' (' + this.total + ')'
       }
     } catch (error) {
       console.error('Error updating title:', error)
-      this.title = `Books (${this.total})`
+      this.title = this.translate.instant('locale.books.title') + ' (' + this.total + ')'
     }
     this.cdr.detectChanges()
   }
@@ -465,6 +456,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
     if (this.bookCache.has(cacheKey)) {
       const cachedData = this.bookCache.get(cacheKey)!
+      if (!this.isListView) this.books = []
       Array.prototype.push.apply(this.books, cachedData)
       this.page++
       this.cdr.detectChanges()
@@ -482,8 +474,13 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
           this.updateTitle()
 
           const data = response.items || []
-          if (!data || (data.length === 0 && this.page === 0)) {
-            if (this.page === 0) this.books = []
+          const lastPage = Math.max(0, Math.ceil(this.total / this.size) - 1)
+          if (!data.length && !this.isListView && this.page > lastPage) {
+            this.changePage(lastPage)
+            return
+          }
+          if (!data.length) {
+            if (!this.isListView || this.page === 0) this.books = []
             this.cdr.detectChanges()
             this.isScrolling = false
             return
@@ -508,6 +505,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
             return processedBook
           })
 
+          if (!this.isListView) this.books = []
           Array.prototype.push.apply(this.books, booksWithTempData)
           this.page++
           this.cdr.detectChanges()
@@ -744,7 +742,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
         next: (data: Book[]) => {
           this.favorites.length = 0
 
-          const favoritesWithTempData: BookWithTempImage[] = data.map((book) => {
+          const favoritesWithTempData: BookWithTempImage[] = data.filter(book => book != null).map((book) => {
             const processedBook: BookWithTempImage = { ...book }
             const coverUrl = this.bookService.buildCoverImageUrl(book.id)
 
@@ -782,6 +780,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     this.isScrolling = false
     this.total = 0
     this.page = 0
+    this.firstBook = 0
 
     const storedSort = sessionStorage.getItem("books_order")
     if (storedSort && this.sorts && this.sorts.length > 0 && this.sorts.some((s) => s && s.value === storedSort)) {
@@ -927,8 +926,54 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     this.location.back()
   }
 
+  readonly savingFavorites = new Set<string>()
+
+  isSaved(book: BookWithTempImage): boolean {
+    return this.favorites.some(item => item.id === book.id)
+  }
+
+  toggleFavorite(book: BookWithTempImage): void {
+    if (!book.path || !this.user.username || this.savingFavorites.has(book.id)) return
+    const saved = this.isSaved(book)
+    const request = saved ? this.bookService.deleteFavorite(book.path, this.user.username)
+      : this.bookService.addFavorite(book.path, this.user.username)
+    this.savingFavorites.add(book.id)
+    request.pipe(takeUntil(this.destroy$)).subscribe({
+      next: () => {
+        this.savingFavorites.delete(book.id)
+        this.favoritesCache = null
+        this.getFavoritesBooks()
+      },
+      error: () => {
+        this.savingFavorites.delete(book.id)
+        this.messageService.add({ severity: 'error', detail: this.translate.instant('locale.books.favorite.add.error') })
+        this.cdr.markForCheck()
+      }
+    })
+  }
+
+  get hasCatalogueFilter(): boolean {
+    const params = this.route.snapshot.queryParamMap
+    return params.has('adv_search') || params.has('author')
+  }
+
+  get catalogueFeature(): BookWithTempImage | undefined {
+    return this.hasCatalogueFilter ? undefined : this.books?.[0]
+  }
+
+  changePage(page: number): void {
+    this.searchChanged$.next()
+    this.isScrolling = false
+    this.page = page
+    this.firstBook = page * this.size
+    this.getAll()
+  }
+
   setView(isList: boolean): void {
+    if (this.isListView === isList) return
     this.isListView = isList
+    this.books = []
+    this.changePage(0)
     this.cdr.detectChanges()
   }
 }

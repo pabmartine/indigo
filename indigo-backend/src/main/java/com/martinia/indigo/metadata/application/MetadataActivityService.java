@@ -6,9 +6,11 @@ import com.martinia.indigo.metadata.domain.model.MetadataItemResult;
 import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.function.Supplier;
+import java.util.concurrent.TimeUnit;
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.query.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,16 +22,22 @@ public class MetadataActivityService {
     @org.springframework.beans.factory.annotation.Autowired private MongoTemplate mongo;
     private static final String HISTORY = "metadataHistory";
     private static final String ITEMS = "metadataItems";
+    private static final Sort HISTORY_ORDER = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("_id"));
 
     @jakarta.annotation.PostConstruct
     void recoverInterruptedItems() {
+        var historyIndexes = mongo.indexOps(HISTORY);
+        for (List<String> fields : List.of(List.<String>of(), List.of("type"), List.of("status"),
+                List.of("type", "status"), List.of("entityId"))) {
+            Index index = new Index();
+            fields.forEach(field -> index.on(field, Sort.Direction.ASC));
+            historyIndexes.ensureIndex(index.on("createdAt", Sort.Direction.DESC).on("_id", Sort.Direction.DESC));
+        }
         mongo.updateMulti(Query.query(Criteria.where("status").is("RUNNING")), new Update()
                 .set("status", "ERROR").set("error", "Consulta interrumpida por un reinicio; se puede reintentar"), ITEMS);
         mongo.updateMulti(Query.query(Criteria.where("status").is("RUNNING")), new Update()
                 .set("status", "ERROR").set("summary", "Consulta interrumpida por un reinicio; se puede reintentar")
                 .set("error", "Consulta interrumpida por un reinicio; se puede reintentar").set("completedAt", new Date()), HISTORY);
-        mongo.indexOps(HISTORY).ensureIndex(new org.springframework.data.mongodb.core.index.Index().on("createdAt", Sort.Direction.DESC).on("_id", Sort.Direction.DESC));
-        mongo.indexOps(HISTORY).ensureIndex(new org.springframework.data.mongodb.core.index.Index().on("type", Sort.Direction.ASC).on("status", Sort.Direction.ASC).on("createdAt", Sort.Direction.DESC));
     }
     private static final Map<String, List<String>> FIELDS = Map.of(
             "BOOKS", List.of("rating", "ratingAverage", "ratingsCount", "ratingDistribution", "ratingProvider",
@@ -143,12 +151,29 @@ public class MetadataActivityService {
             if (search.length() > 200) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search too long");
             query.addCriteria(Criteria.where("label").regex(java.util.regex.Pattern.quote(search.trim()), "i"));
         }
-        long total = mongo.count(query, HISTORY);
-        query.with(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("_id"))).skip((long) page * size).limit(size);
-        query.fields().exclude("changes").exclude("events").exclude("diagnostics");
-        return new Document("items", mongo.find(query, Document.class, HISTORY)).append("total", total)
-                .append("page", page).append("size", size);
+        long started = System.nanoTime();
+        long offset = (long) page * size;
+        Query pageQuery = Query.of(query).with(HISTORY_ORDER).skip(offset).limit(size);
+        pageQuery.fields().exclude("changes").exclude("events").exclude("diagnostics");
+        List<Document> items = mongo.find(pageQuery, Document.class, HISTORY);
+        long queried = System.nanoTime();
+
+        long total;
+        if (items.size() < size && (offset == 0 || !items.isEmpty())) {
+            total = offset + items.size();
+        } else {
+            if (query.getQueryObject().isEmpty()) query.withHint("_id_");
+            total = mongo.exactCount(query, Document.class, HISTORY);
+        }
+
+        long finished = System.nanoTime();
+        var timingLog = finished - started >= TimeUnit.SECONDS.toNanos(1) ? log.atInfo() : log.atDebug();
+        timingLog.log("Metadata history page={} size={} items={} total={} queryMs={} countMs={}",
+                page, size, items.size(), total, TimeUnit.NANOSECONDS.toMillis(queried - started),
+                TimeUnit.NANOSECONDS.toMillis(finished - queried));
+        return new Document("items", items).append("total", total).append("page", page).append("size", size);
     }
+
     public Document historyEntry(String id) {
         Document entry = mongo.findById(id, Document.class, HISTORY);
         if (entry == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);

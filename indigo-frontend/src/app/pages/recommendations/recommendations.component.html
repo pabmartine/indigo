@@ -3,7 +3,23 @@
 <p-card>
 <div class="books-page-container">
 
-  <!-- Recommendations Section -->
+  <section class="library-feature" *ngIf="books?.[0] as featured">
+    <div>
+      <span class="library-feature-label">{{ 'locale.library.featured' | translate }}</span>
+      <h2>Hay mundos que te están esperando.</h2>
+      <p>Explora tu colección y encuentra esa historia que no sabías que necesitabas.</p>
+      <button type="button" class="library-action" (click)="showDetails(featured)">
+        {{ 'locale.library.openBook' | translate }} <i class="pi pi-angle-right" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="library-feature-covers" aria-hidden="true">
+      <div class="library-jacket" *ngFor="let jacket of books | slice:0:2">
+        <div class="library-type-cover"><small>INDIGO</small><strong>{{ jacket.title }}</strong><span>{{ jacket.authors?.[0] }}</span></div>
+        <img [appLazyImage]="jacket.image" [lazySource]="jacket.originalImage" [lazyPlaceholder]="'./assets/images/unknown.jpg'" alt="">
+      </div>
+      <div class="feature-note"><strong>{{ featured.title }}</strong><small>{{ featured.authors?.join(', ') }}</small></div>
+    </div>
+  </section>
   <div>
     <div class="books-header">
       <span class="page-title">{{title || 'Recommendations'}}</span>
@@ -28,14 +44,14 @@
     <div *ngIf="books && books.length > 0" class="books-grid">
       <div *ngFor="let book of books; trackBy: trackByBookId" class="book-item" (click)="showDetails(book)">
         <div class="book-cover-container">
-          <img class="book-cover"
-               [appLazyImage]="book.image"
-               [lazySource]="book.originalImage"
-               [lazyPlaceholder]="'./assets/images/unknown.jpg'"
-               (lazyLoaded)="book.image = $event"
-               alt="{{ book.title }}"/>
+          <app-book-cover [title]="book.title"
+                          [author]="book.authors?.[0]"
+                          [image]="book.image"
+                          [lazySource]="book.originalImage"
+                          (lazyLoaded)="book.image = $event"></app-book-cover>
         </div>
         <div class="book-info">
+          <small class="library-genre" *ngIf="book.tags?.length">{{ book.tags[0] }}</small>
           <span class="title" title="{{ book.title }}">{{book.title || 'Unknown Title'}}</span>
           <span class="subtitle">
             <a href="javascript:;" (click)="openAuthor(book.authors[0]); $event.stopPropagation();" *ngIf="book.authors && book.authors[0]">
@@ -62,10 +78,10 @@
 </div>
 
 <!-- Dialogs -->
-<p-dialog [(visible)]="showDetail" [modal]="true" [draggable]="false" [resizable]="false" [transitionOptions]="'150ms'" [closeOnEscape]="true" appendTo="body">
+<p-dialog styleClass="library-detail" [(visible)]="showDetail" [modal]="true" [draggable]="false" [resizable]="false" [transitionOptions]="'150ms'" [closeOnEscape]="true" appendTo="body">
   <app-detail (eventClose)="closeDetails()" (eventOpen)="openDetails()" (eventAuthor)="openAuthor($event)"></app-detail>
 </p-dialog>
 
-<p-dialog [(visible)]="showAuthorDetail" [modal]="true" [draggable]="false" [resizable]="false" [transitionOptions]="'150ms'" [closeOnEscape]="true" appendTo="body">
+<p-dialog styleClass="library-detail" [(visible)]="showAuthorDetail" [modal]="true" [draggable]="false" [resizable]="false" [transitionOptions]="'150ms'" [closeOnEscape]="true" appendTo="body">
   <app-author (eventClose)="closeAuthorDetails()" (eventOpen)="openAuthorDetails()" (eventBook)="openBook($event)"></app-author>
 </p-dialog>

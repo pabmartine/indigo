@@ -1,39 +1,48 @@
-<div class="header clearfix">
-    <button id="sidebar-menu-button" pButton type="button" icon="pi pi-bars" class="button-menu no-shadow" (click)="toggleSideBar($event)"></button>
+<header class="library-topbar">
+  <button id="sidebar-menu-button" type="button" class="library-icon-button library-menu-button"
+          aria-controls="library-navigation" [attr.aria-expanded]="showSideBar"
+          [attr.aria-label]="'locale.library.navigation' | translate" (click)="emitterSideBar.emit(!showSideBar)">
+    <i class="pi pi-bars" aria-hidden="true"></i>
+  </button>
 
-    <span [ngClass]="{'header-title':messages.length==0, 'header-title-message':messages.length>0}">{{'locale.header.title' | translate}}</span>
+  <div class="library-breadcrumb">
+    <a routerLink="/recommendations">{{ 'locale.library.name' | translate }}</a>
+    <ng-container *ngIf="sectionLabel">
+      <i class="pi pi-angle-right" aria-hidden="true"></i>
+      <strong>{{ sectionLabel | translate }}</strong>
+    </ng-container>
+  </div>
 
-    <button id="topbar-menu-button" pButton type="button" icon="pi pi-ellipsis-v" class="button-search no-shadow" (click)="toggleTopBar($event)"></button>
-    <button id="messages-menu-button" pButton type="button" icon="pi pi-envelope" class="button-messages no-shadow" (click)="msg.toggle($event)" [ngClass]="{ 'active': messages.length > 0 }" *ngIf="messages.length>0"></button>
+  <form class="library-search" (ngSubmit)="doSearch()">
+    <button type="submit" class="library-icon-button" [attr.aria-label]="'locale.header.search' | translate">
+      <i class="pi pi-search" aria-hidden="true"></i>
+    </button>
+    <input #librarySearch type="text" name="search" [placeholder]="'locale.header.search' | translate"
+           [attr.aria-label]="'locale.header.search' | translate" [(ngModel)]="search" (input)="onSearchInput()">
+    <button *ngIf="search" type="button" class="library-icon-button" (click)="clearSearch()"
+            [attr.aria-label]="'locale.library.clearSearch' | translate">
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+    <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
+  </form>
 
+  <button class="library-icon-button library-help" type="button" aria-label="Ayuda de la biblioteca" (click)="help.toggle($event)"><i class="pi pi-question-circle" aria-hidden="true"></i></button>
+  <p-overlayPanel #help appendTo="body"><ng-template pTemplate>
+    <strong>{{ 'locale.library.name' | translate }}</strong><p>Busca por título o autor con Ctrl K. En la ficha de cada libro puedes abrir el lector o guardarlo en favoritos.</p>
+  </ng-template></p-overlayPanel>
+  <button *ngIf="messages.length" type="button" class="library-icon-button library-messages"
+          [attr.aria-label]="'locale.sidebar.menu.notifications' | translate" (click)="msg.toggle($event)">
+    <i class="pi pi-bell" aria-hidden="true"></i>
+  </button>
+  <button type="button" class="library-avatar" (click)="menu.toggle($event)"
+          [attr.aria-label]="'locale.header.menu.profile' | translate">{{ accountInitial }}</button>
 
-    <div class="header-search-container">
-        <span class="header-search">
-            <span class="header-search-icon pi pi-search" (click)="doSearch()" onmouseover="this.style.cursor='pointer'"></span>
-            <input type="text" placeholder="Buscar título o autor..." [(ngModel)]="search" (keyup.enter)="doSearch()" (input)="onSearchInput()"/>
-            <span *ngIf="search && search.length > 0" class="pi pi-times" (click)="clearSearch()" style="cursor: pointer; margin-left: 5px; color: #888;"></span>
-        </span>
-    </div>
-    <div id="header-icons">
-        <a href="javascript:;" (click)="msg.toggle($event)" *ngIf="messages.length > 0">
-            <span class="header-icon pi pi-envelope" [ngClass]="{ 'active': messages.length > 0 }"></span>
-        </a>
-        <a href="javascript:;" (click)="menu.toggle($event)">
-            <span class="header-icon pi pi-user"></span>
-        </a>
-    </div>
-
-    <p-tieredMenu #menu [model]="items" [popup]="true"></p-tieredMenu>
-
-    <p-overlayPanel class="overlay" #msg>
-        <ng-template pTemplate>
-            <div class="messages" *ngIf="messages.length==0">
-                <span class="message-text">{{'locale.messages.none' | translate}}</span>
-            </div>
-            <div class="messages" *ngFor="let message of messages" onmouseover="this.style.cursor='pointer'">
-                <span class="message-text" [innerHtml] = "message.message" (click)="markMessageAsRead(message.id)"></span>
-            </div>
-        </ng-template>
-    </p-overlayPanel>
-
-</div>
+  <p-tieredMenu #menu [model]="items" [popup]="true" appendTo="body"></p-tieredMenu>
+  <p-overlayPanel #msg appendTo="body">
+    <ng-template pTemplate>
+      <div *ngIf="!messages.length">{{ 'locale.messages.none' | translate }}</div>
+      <button *ngFor="let message of messages" type="button" class="library-message"
+              [innerHtml]="message.message" (click)="markMessageAsRead(message.id)"></button>
+    </ng-template>
+  </p-overlayPanel>
+</header>

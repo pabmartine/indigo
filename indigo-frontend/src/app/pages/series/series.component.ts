@@ -7,8 +7,9 @@ import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { TranslateService } from '@ngx-translate/core';
 import { Search } from 'src/app/domain/search';
-import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { BookService } from 'src/app/services/book.service';
+import { Subject, from, of } from 'rxjs';
+import { catchError, map, mergeMap, takeUntil } from 'rxjs/operators';
 import { AuthStateService } from 'src/app/services/auth-state.service';
 import { User } from 'src/app/domain/user';
 @Component({
@@ -27,6 +28,7 @@ export class SeriesComponent implements OnInit, OnDestroy, AfterViewInit {
   @ViewChild('scrollSentinel') scrollSentinel?: ElementRef<HTMLDivElement>;
 
   series: Serie[] = [];
+  readonly covers = new Map<string, {title: string; url: string}[]>();
   seriesRows: Serie[][] = [];
 
   title: string;
@@ -47,6 +49,10 @@ export class SeriesComponent implements OnInit, OnDestroy, AfterViewInit {
   ];
   selectedSort: string;
 
+  get selectedSortLabel(): string {
+    return this.sorts.find(option => option.value === this.selectedSort)?.label || this.sorts[0].label;
+  }
+
   // Estado de carga
   isLoading: boolean = false;
   isScrolling: boolean = false;
@@ -64,6 +70,7 @@ export class SeriesComponent implements OnInit, OnDestroy, AfterViewInit {
 
   constructor(
     private serieService: SerieService,
+    private bookService: BookService,
     private router: Router,
     private messageService: MessageService,
     public translate: TranslateService,
@@ -150,6 +157,7 @@ export class SeriesComponent implements OnInit, OnDestroy, AfterViewInit {
   onChange(event): void {
     this.exhausted = false;
     this.resetPages$.next();
+    this.covers.clear();
     this.isScrolling = false;
     const index = this.selectedSort.indexOf(",");
     this.sort = this.selectedSort.slice(0, index);
@@ -204,6 +212,7 @@ export class SeriesComponent implements OnInit, OnDestroy, AfterViewInit {
 
           const processedSeries = this.mapSeriesWithCover(response.items || []);
           Array.prototype.push.apply(this.series, processedSeries);
+          this.loadCovers(processedSeries);
           this.updateSeriesRows();
           this.page++;
           this.viewport?.refresh();
@@ -223,6 +232,27 @@ export class SeriesComponent implements OnInit, OnDestroy, AfterViewInit {
           this.isScrolling = false;
         }
       });
+  }
+
+  private loadCovers(series: Serie[]): void {
+    from(series).pipe(
+      mergeMap(serie => this.bookService.getSerie(serie.name, this.user.languageBooks).pipe(
+        map(books => ({
+          name: serie.name,
+          covers: books
+            .filter(book => book.id)
+            .sort((left, right) => (left.serie?.index ?? Infinity) - (right.serie?.index ?? Infinity))
+            .slice(0, 5)
+            .map(book => ({title: book.title, url: this.bookService.buildCoverImageUrl(book.id)}))
+        })),
+        catchError(() => of({ name: serie.name, covers: [] }))
+      ), 3),
+      takeUntil(this.resetPages$),
+      takeUntil(this.destroy$)
+    ).subscribe(({ name, covers }) => {
+      this.covers.set(name, covers);
+      this.cdr.markForCheck();
+    });
   }
 
   private mapSeriesWithCover(series: Serie[]): Serie[] {
@@ -248,15 +278,8 @@ export class SeriesComponent implements OnInit, OnDestroy, AfterViewInit {
     this.page = 0;
     this.lastPage = 0;
 
-    this.selectedSort = sessionStorage.getItem('series_order');
-    if (!this.selectedSort) {
-      this.sort = "_id";
-      this.order = "asc";
-      this.selectedSort = this.sort + "," + this.order;
-    } else {
-      const index = this.selectedSort.indexOf(",");
-      this.sort = this.selectedSort.slice(0, index);
-      this.order = this.selectedSort.slice(index + 1);
-    }
+    const storedSort = sessionStorage.getItem('series_order');
+    this.selectedSort = this.sorts.some(option => option.value === storedSort) ? storedSort : '_id,asc';
+    [this.sort, this.order] = this.selectedSort.split(',');
   }
 }

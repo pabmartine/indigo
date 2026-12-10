@@ -14,6 +14,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Component
@@ -36,6 +37,8 @@ class DataInitializerConfig {
 
 	@PostConstruct
 	private void init() {
+		long started = System.nanoTime();
+		log.info("Checking default administrator and settings");
 
 		if (userRepository.findByUsername(username).isEmpty()) {
 			UserMongoEntity user = UserMongoEntity.builder()
@@ -52,6 +55,8 @@ class DataInitializerConfig {
 			configurationRepository.save(ConfigurationMongoEntity.builder().key("books.recommendations").value(recommendations).build());
 		}
 
+		log.info("Default administrator and settings check finished: elapsedMs={}",
+				TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
 	}
 
 }

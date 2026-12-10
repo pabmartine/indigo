@@ -246,6 +246,40 @@ class CatalogPerformanceIntegrationTest {
 	}
 
 	@Test
+	void bookCatalogUsesOrderedIndexesForTitleAndLanguage() {
+		try (var client = MongoClients.create(MONGO.getReplicaSetUrl())) {
+			MongoTemplate template = new MongoTemplate(client, "book_catalog_ordering");
+			template.getCollectionName(BookMongoEntity.class);
+			new MongoIndexInitializer(template, mock(AuthorRepository.class),
+					mock(TagRepository.class), mock(BookRepository.class)).run(null);
+
+			List<Document> books = new ArrayList<>();
+			for (int i = 0; i < 2000; i++) {
+				books.add(new Document("_id", i).append("title", "Title " + (i % 7))
+						.append("languages", List.of(i < 1800 ? "en" : i % 2 == 0 ? "es" : "spa")));
+			}
+			template.getCollection("books").insertMany(books);
+
+			Document language = new Document("$and", List.of(
+					new Document("languages", new Document("$in", List.of("es", "spa")))));
+			Document title = new Document("title", 1).append("_id", 1);
+			assertBookPagePlan(template, new Document(), title, "title_id_idx");
+			assertBookPagePlan(template, language, title, "languages_title_id_idx");
+			assertBookPagePlan(template, language, new Document("_id", 1), "languages_id_idx");
+		}
+	}
+
+	private void assertBookPagePlan(MongoTemplate template, Document filter, Document sort, String index) {
+		Document find = new Document("find", "books").append("filter", filter)
+				.append("sort", sort).append("limit", 20).append("projection", new Document("title", 1));
+		Document explain = template.executeCommand(new Document("explain", find).append("verbosity", "executionStats"));
+		assertThat(explain.get("queryPlanner", Document.class).get("winningPlan").toString())
+				.contains(index).doesNotContain("COLLSCAN", "stage=SORT,");
+		assertThat(explain.get("executionStats", Document.class).getInteger("totalDocsExamined"))
+				.isLessThanOrEqualTo(20);
+	}
+
+	@Test
 	void coldCatalogQueriesUseIndexesAndDoNotLoadImages() {
 		try (var client = MongoClients.create(MONGO.getReplicaSetUrl())) {
 			MongoTemplate template = spy(new MongoTemplate(client, "catalog_performance"));

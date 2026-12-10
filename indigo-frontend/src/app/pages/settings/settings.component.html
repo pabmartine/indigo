@@ -215,12 +215,12 @@
                       </button>
                     </div>
                   </div>
-                  <div class="metadata-task-counter">{{hasReviewRun(mode.all) ? (reviewQueue.processed || 0) + ' / ' + (reviewQueue.total || 0) + ' libros' : 'Sin ejecución registrada'}}</div>
+                  <div class="metadata-task-counter">{{showsReviewProgress(mode.all) ? (reviewQueue.processed || 0) + ' / ' + (reviewQueue.total || 0) + ' libros' : (hasReviewRun(mode.all) ? 'Listo para iniciar' : 'Sin ejecución registrada')}}</div>
                   <div class="metadata-task-progress-row">
                     <p-progressBar [value]="reviewProgress(mode.all)"></p-progressBar>
                     <span class="metadata-task-percent">{{reviewProgress(mode.all)}}%</span>
                   </div>
-                  <ng-container *ngIf="hasReviewRun(mode.all)">
+                  <ng-container *ngIf="showsReviewProgress(mode.all)">
                     <div class="metadata-task-footer">{{reviewQueue.errors || 0}} intentos fallidos · {{reviewQueue.failedBooks || 0}} libros sin completar</div>
                     <div class="metadata-task-footer" role="status" *ngIf="reviewQueue.inFlight">Libro en curso. Al pausar o detener, la petición ya enviada puede terminar.</div>
                     <div class="metadata-task-footer" *ngIf="reviewQueue.nextAttempt">Próximo reintento: {{reviewQueue.nextAttempt | date:'short'}}</div>
@@ -234,7 +234,7 @@
                   <div class="metadata-task-footer">Última ejecución: {{hasReviewRun(mode.all) && reviewQueue.createdAt ? (reviewQueue.createdAt | date:'short') : '—'}}</div>
                 </article>
               </div>
-              <p class="metadata-task-footer">El progreso corresponde al último recorrido de opiniones. Las consultas anteriores se conservan en el historial.</p>
+              <p class="metadata-task-footer">Las consultas de opiniones se conservan en el historial.</p>
               <details class="metadata-task-card review-task-card">
                 <summary>Intervalos de consulta</summary>
                 <p>Espera mínima entre peticiones, de 15 a 3600 segundos. Los límites del proveedor tienen prioridad.</p>

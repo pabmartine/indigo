@@ -14,7 +14,7 @@ describe('Book search requests', () => {
     const service: any = { getAllSummaryPage: page, buildCoverImageUrl: (id: string) => '/cover/' + id };
     const auth: any = { getCurrentUser: () => ({ username: '', languageBooks: ['es'] }) };
     component = new BooksComponent(service, {} as any, {} as any, {} as any,
-      { clear() {}, add() {} } as any, {} as any, {} as any,
+      { clear() {}, add() {} } as any, { instant: (key: string) => key } as any, {} as any,
       { detectChanges() {} } as any, auth, {} as any, {} as any);
     component.adv_search = {title: 'old'};
   });

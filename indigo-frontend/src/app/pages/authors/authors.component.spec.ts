@@ -1,6 +1,20 @@
-import { Subject } from 'rxjs';
+import { NO_ERRORS_SCHEMA, Pipe, PipeTransform } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { Router } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
+import { DropdownModule } from 'primeng/dropdown';
+import { of, Subject } from 'rxjs';
 import { AuthorsComponent } from './authors.component';
+import { AuthorService } from 'src/app/services/author.service';
+import { AuthStateService } from 'src/app/services/auth-state.service';
 import { ImageService } from 'src/app/utils/image.service';
+
+@Pipe({ name: 'translate' })
+class TranslateStub implements PipeTransform {
+  transform(value: string): string { return value; }
+}
 
 describe('Author details from summary cards', () => {
   let component: AuthorsComponent;
@@ -66,5 +80,69 @@ describe('Author details from summary cards', () => {
     component.showDetails({ id: '1', name: 'First' });
     component.ngOnDestroy();
     expect(requests[0].observers.length).toBe(0);
+  });
+});
+
+describe('AuthorsComponent dropdown and card layout', () => {
+  let translations$: Subject<Record<string, string>>;
+
+  beforeEach(async () => {
+    sessionStorage.removeItem('authors_order');
+    translations$ = new Subject<Record<string, string>>();
+    await TestBed.configureTestingModule({
+      declarations: [AuthorsComponent, TranslateStub],
+      imports: [FormsModule, DropdownModule, NoopAnimationsModule],
+      providers: [
+        { provide: AuthorService, useValue: {
+          getSummaryPage: () => of({ items: [{ id: '1', name: 'Ursula K. Le Guin', numBooks: 24 }], total: 1 }),
+          getFavorites: () => of([]),
+          buildCoverImageUrl: () => ''
+        } },
+        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
+        { provide: TranslateService, useValue: {
+          get: () => translations$.asObservable(),
+          instant: (key: string) => key
+        } },
+        { provide: AuthStateService, useValue: { getCurrentUser: () => ({ username: '', languageBooks: ['es'] }), getLanguageBooks: () => ['es'] } },
+        ImageService
+      ],
+      schemas: [NO_ERRORS_SCHEMA]
+    }).compileComponents();
+  });
+
+  afterEach(() => sessionStorage.removeItem('authors_order'));
+
+  it('displays the default sort option in the dropdown even when translations load asynchronously', async () => {
+    const fixture = TestBed.createComponent(AuthorsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const initialLabel = fixture.nativeElement.querySelector('.p-dropdown-label') as HTMLElement;
+    expect(initialLabel?.textContent?.trim()).toBe('Total (Desc)');
+
+    translations$.next({
+      'locale.authors.order_by.total.desc': 'Autores con más libros',
+      'locale.authors.order_by.total.asc': 'Autores con menos libros',
+      'locale.authors.order_by.sort.asc': 'Nombre (A-Z)',
+      'locale.authors.order_by.sort.desc': 'Nombre (Z-A)'
+    });
+    translations$.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const translatedLabel = fixture.nativeElement.querySelector('.p-dropdown-label') as HTMLElement;
+    expect(translatedLabel?.textContent?.trim()).toBe('Autores con más libros');
+  });
+
+  it('renders author cards as horizontal rows matching the POC layout', async () => {
+    const fixture = TestBed.createComponent(AuthorsComponent);
+    fixture.componentInstance.authors = [{ id: '1', name: 'Ursula K. Le Guin', numBooks: 24 }];
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const card = fixture.nativeElement.querySelector('.library-author-card') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(getComputedStyle(card).flexDirection).toBe('row');
   });
 });

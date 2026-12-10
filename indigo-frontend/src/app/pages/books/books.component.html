@@ -2,7 +2,27 @@
 <div class="book">
 <p-card>
 <div class="books-page-container">
+  <section class="library-feature" *ngIf="catalogueFeature as featured">
+    <div>
+      <span class="library-feature-label">{{ 'locale.library.featured' | translate }}</span>
+      <h2>Hay mundos que te están esperando.</h2>
+      <p>Explora tu colección y encuentra esa historia que no sabías que necesitabas.</p>
+      <a routerLink="/categories" class="library-action">{{ 'locale.sidebar.menu.tags' | translate }} <i class="pi pi-angle-right" aria-hidden="true"></i></a>
+    </div>
+    <div class="library-feature-covers" aria-hidden="true">
+      <div class="library-jacket" *ngFor="let jacket of books | slice:0:2">
+        <div class="library-type-cover"><small>INDIGO</small><strong>{{ jacket.title }}</strong><span>{{ jacket.authors?.[0] }}</span></div>
+        <img [appLazyImage]="jacket.image" [lazySource]="jacket.originalImage" [lazyPlaceholder]="'./assets/images/unknown.jpg'" alt="">
+      </div>
+      <div class="feature-note"><strong>{{ featured.title }}</strong><small>{{ featured.authors?.join(', ') }}</small></div>
+    </div>
+  </section>
 
+  <section class="reading-stats" aria-label="Resumen de la biblioteca">
+    <div class="stat-item"><i class="stat-icon pi pi-book"></i><div><strong>{{ total | number }}</strong><span>{{ hasCatalogueFilter ? 'libros en esta selección' : 'libros en tu biblioteca' }}</span></div></div>
+    <div class="stat-item"><i class="stat-icon pi pi-clock"></i><div><strong>{{ reading.minutesThisMonth }} min</strong><span>tiempo de lectura este mes</span></div></div>
+    <div class="stat-item"><i class="stat-icon pi pi-star"></i><div title="Indigo no dispone de un historial anual de valoraciones personales"><strong aria-label="Sin datos">—</strong><span>libros valorados este año</span></div></div>
+  </section>
   <!-- Favorites Section -->
   <div *ngIf="favorites && favorites.length > 0">
     <div class="books-header">
@@ -11,14 +31,14 @@
     <div class="books-grid">
       <div *ngFor="let book of favorites; trackBy: trackByBookId" class="book-item" (click)="showDetails(book)">
         <div class="book-cover-container">
-          <img class="book-cover"
-               [appLazyImage]="book.image"
-               [lazySource]="book.originalImage"
-               [lazyPlaceholder]="'./assets/images/unknown.jpg'"
-               (lazyLoaded)="book.image = $event"
-               alt="{{ book.title }}" />
+          <app-book-cover [title]="book.title"
+                          [author]="book.authors?.[0]"
+                          [image]="book.image"
+                          [lazySource]="book.originalImage"
+                          (lazyLoaded)="book.image = $event"></app-book-cover>
         </div>
         <div class="book-info">
+          <small class="library-genre" *ngIf="book.tags?.length">{{ book.tags[0] }}</small>
           <span class="title" title="{{ book.title }}">{{book.title || 'Unknown Title'}}</span>
           <span class="subtitle">
             <a href="javascript:;" (click)="openAuthor(getFirstAuthor(book)); $event.stopPropagation();" *ngIf="getFirstAuthor(book) !== 'Unknown Author'">
@@ -37,9 +57,8 @@
   <!-- All Books Section -->
   <div>
     <div class="books-header">
-      <span class="page-title">{{title || 'Books'}}</span>
+      <div><small class="library-genre">TU COLECCIÓN</small><h2 class="page-title">{{ catalogueFeature ? 'Explora tus libros' : title }} <small *ngIf="catalogueFeature">{{total | number}}</small></h2></div>
       <div class="view-controls">
-        <button pButton type="button" [icon]="isListView ? 'pi pi-th-large' : 'pi pi-bars'" (click)="setView(!isListView)" class="p-button-sm p-button-outlined"></button>
         <p-dropdown [options]="sorts || []" [(ngModel)]="selectedSort" (onChange)="onChange($event)" class="sortBy" *ngIf="sorts && sorts.length > 0">
           <ng-template let-item pTemplate="selectedItem">
             <span>{{item?.label || 'Sort Option'}}</span>
@@ -48,6 +67,16 @@
             <span>{{item?.label || 'Unknown'}}</span>
           </ng-template>
         </p-dropdown>
+        <div class="library-view-toggle" role="group" [attr.aria-label]="'locale.library.view' | translate">
+          <button type="button" class="library-icon-button" [attr.aria-pressed]="!isListView"
+                  [attr.aria-label]="'locale.library.grid' | translate" (click)="setView(false)">
+            <i class="pi pi-th-large" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="library-icon-button" [attr.aria-pressed]="isListView"
+                  [attr.aria-label]="'locale.library.list' | translate" (click)="setView(true)">
+            <i class="pi pi-list" aria-hidden="true"></i>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -55,14 +84,21 @@
     <div *ngIf="!isListView" class="books-grid">
       <div *ngFor="let book of books || []; trackBy: trackByBookId" class="book-item" (click)="showDetails(book)">
         <div class="book-cover-container">
-          <img class="book-cover"
-               [appLazyImage]="book.image"
-               [lazySource]="book.originalImage"
-               [lazyPlaceholder]="'./assets/images/unknown.jpg'"
-               (lazyLoaded)="book.image = $event"
-               alt="{{ book.title }}" />
+          <app-book-cover [title]="book.title"
+                          [author]="book.authors?.[0]"
+                          [image]="book.image"
+                          [lazySource]="book.originalImage"
+                          (lazyLoaded)="book.image = $event">
+            <button *ngIf="book.path && !hasCatalogueFilter" type="button" class="library-save"
+                    [disabled]="savingFavorites.has(book.id)" [attr.aria-pressed]="isSaved(book)"
+                    [attr.aria-label]="(isSaved(book) ? 'Quitar de favoritos: ' : 'Guardar en favoritos: ') + book.title"
+                    (click)="$event.stopPropagation(); toggleFavorite(book)">
+              <i class="pi" [ngClass]="isSaved(book) ? 'pi-bookmark-fill' : 'pi-bookmark'" aria-hidden="true"></i>
+            </button>
+          </app-book-cover>
         </div>
         <div class="book-info">
+          <small class="library-genre" *ngIf="book.tags?.length">{{ book.tags[0] }}</small>
           <span class="title" title="{{ book.title }}">{{book.title || 'Unknown Title'}}</span>
           <span class="subtitle">
              <a href="javascript:;" (click)="openAuthor(getFirstAuthor(book)); $event.stopPropagation();" *ngIf="getFirstAuthor(book) !== 'Unknown Author'">
@@ -88,12 +124,12 @@
       <div *cdkVirtualFor="let book of books || []; trackBy: trackByBookId"
            class="book-list-item"
            (click)="showDetails(book)">
-        <img class="book-list-cover"
-             [appLazyImage]="book.image"
-             [lazySource]="book.originalImage"
-             [lazyPlaceholder]="'./assets/images/book-placeholder.jpg'"
-             (lazyLoaded)="book.image = $event"
-             alt="{{ book.title }}" />
+        <app-book-cover class="book-list-cover-scene"
+                        [title]="book.title"
+                        [author]="book.authors?.[0]"
+                        [image]="book.image"
+                        [lazySource]="book.originalImage"
+                        (lazyLoaded)="book.image = $event"></app-book-cover>
         <div class="book-list-info">
           <div class="title-container">
             <span class="title" title="{{ book.title }}">{{book.title || 'Unknown Title'}}</span>
@@ -120,17 +156,21 @@
         </div>
       </div>
     </cdk-virtual-scroll-viewport>
-    <div *ngIf="!isListView" #scrollSentinel aria-hidden="true"></div>
+    <div *ngIf="!isListView && total" class="library-catalog-footer">
+      <span>Mostrando {{ firstBook + 1 }}–{{ firstBook + books.length }} de {{ total | number }} libros</span>
+      <p-paginator [first]="firstBook" [rows]="size" [totalRecords]="total" [pageLinkSize]="3"
+                   (onPageChange)="changePage($event.page)"></p-paginator>
+    </div>
   </div>
 
 </div>
 </p-card>
 </div>
 <!-- Dialogs -->
-<p-dialog [(visible)]="showDetail" [modal]="true" [draggable]="false" [resizable]="false" [transitionOptions]="'150ms'" [closeOnEscape]="true" appendTo="body">
+<p-dialog styleClass="library-detail" [(visible)]="showDetail" [modal]="true" [draggable]="false" [resizable]="false" [transitionOptions]="'150ms'" [closeOnEscape]="true" appendTo="body">
   <app-detail (eventClose)="closeDetails()" (eventOpen)="openDetails()" (eventAuthor)="openAuthor($event)" (eventBook)="refreshBook($event)" (deleteBookEvent)="deleteBook($event)"></app-detail>
 </p-dialog>
 
-<p-dialog [(visible)]="showAuthorDetail" [modal]="true" [draggable]="false" [resizable]="false" [transitionOptions]="'150ms'" [closeOnEscape]="true" appendTo="body">
+<p-dialog styleClass="library-detail" [(visible)]="showAuthorDetail" [modal]="true" [draggable]="false" [resizable]="false" [transitionOptions]="'150ms'" [closeOnEscape]="true" appendTo="body">
   <app-author (eventClose)="closeAuthorDetails()" (eventOpen)="openAuthorDetails()" (eventBook)="openBook($event)"></app-author>
 </p-dialog>

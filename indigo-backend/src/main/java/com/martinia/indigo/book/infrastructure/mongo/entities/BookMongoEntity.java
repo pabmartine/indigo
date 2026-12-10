@@ -26,6 +26,9 @@ import java.util.Map;
 @Document(collection = "books")
 @CompoundIndex(name = "serie_language_idx", def = "{'serie.name': 1, 'languages': 1}")
 @CompoundIndex(name = "language_serie_idx", def = "{'languages': 1, 'serie.name': 1}")
+@CompoundIndex(name = "languages_id_idx", def = "{'languages': 1, '_id': 1}")
+@CompoundIndex(name = "languages_title_id_idx", def = "{'languages': 1, 'title': 1, '_id': 1}")
+@CompoundIndex(name = "title_id_idx", def = "{'title': 1, '_id': 1}")
 @CompoundIndex(name = "languages_rating_idx", def = "{'languages': 1, 'rating': -1}")
 @CompoundIndex(name = "languages_pubdate_idx", def = "{'languages': 1, 'pubDate': -1}")
 

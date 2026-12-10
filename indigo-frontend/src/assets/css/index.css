@@ -48,6 +48,8 @@
 
 /* 7. TEMAS Y VARIACIONES */
 @import url('./themes.css');
+@import url('./library.css');
+@import url('./typography.css');
 
 /** UTILIDADES ADICIONALES **/
 /* Overlay global para modales - asegurar configuración correcta */

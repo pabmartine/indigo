@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -57,7 +58,7 @@ public class FindFavoriteBooksUseCaseImplTest extends BaseIndigoTest {
 	public void testGetFavoriteBooks_ReturnsBooksWhenUserHasFavoriteBooks() {
 		// Given
 		String user = "john_doe";
-		List<String> favoriteBookPaths = Arrays.asList("/books/1", "/books/2");
+		List<String> favoriteBookPaths = List.of("/books/1", "/books/deleted", "/books/2");
 
 		UserMongoEntity userEntity = new UserMongoEntity();
 		userEntity.setUsername(user);
@@ -70,21 +71,18 @@ public class FindFavoriteBooksUseCaseImplTest extends BaseIndigoTest {
 		book2.setPath("/books/2");
 
 		when(userRepository.findByUsername(user)).thenReturn(Optional.of(userEntity));
-		when(bookRepository.findByPath("/books/1")).thenReturn(Optional.of(book1));
-		when(bookRepository.findByPath("/books/2")).thenReturn(Optional.of(book2));
-		when(bookMongoMapper.entity2Domain(book1)).thenReturn(new Book());
-		when(bookMongoMapper.entity2Domain(book2)).thenReturn(new Book());
+		Book first = new Book();
+		first.setPath(book1.getPath());
+		Book second = new Book();
+		second.setPath(book2.getPath());
 
-		// When
+		when(bookRepository.findByPathIn(favoriteBookPaths)).thenReturn(List.of(book2, book1));
+		when(bookMongoMapper.entity2Domain(book1)).thenReturn(first);
+		when(bookMongoMapper.entity2Domain(book2)).thenReturn(second);
+
 		List<Book> favoriteBooks = findFavoriteBooksUseCase.getFavoriteBooks(user);
 
-		// Then
-		verify(userRepository).findByUsername(user);
-		verify(bookRepository).findByPath("/books/1");
-		verify(bookRepository).findByPath("/books/2");
-		verify(bookMongoMapper).entity2Domain(book1);
-		verify(bookMongoMapper).entity2Domain(book2);
-
-		assert (favoriteBooks.size() == favoriteBookPaths.size());
+		verify(bookRepository).findByPathIn(favoriteBookPaths);
+		assertEquals(Arrays.asList(first, null, second), favoriteBooks);
 	}
 }

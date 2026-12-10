@@ -1,10 +1,11 @@
+import { CurrentReadingService } from 'src/app/services/current-reading.service';
 import { DatePipe, Location } from '@angular/common';
 import { Component, ElementRef, EventEmitter, HostListener, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { MenuItem, MessageService } from 'primeng/api';
 import { Dialog } from 'primeng/dialog';
-import { Subject } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { Book } from 'src/app/domain/book';
 import { Notification } from 'src/app/domain/notification';
@@ -70,6 +71,9 @@ export class DetailComponent implements OnInit, OnDestroy {
   user: User;
 
   private destroy$ = new Subject<void>();
+  private detailClosed$ = new Subject<void>();
+  private seriesRequest?: Subscription;
+  private requestedSeriesName?: string;
 
   @ViewChild('viewer') viewer: ElementRef;
 
@@ -88,6 +92,7 @@ export class DetailComponent implements OnInit, OnDestroy {
     private location: Location,
     public datepipe: DatePipe,
     private authState: AuthStateService,
+    private reading: CurrentReadingService,
     private imageService: ImageService) {
 
     this.user = this.authState.getCurrentUser() || { languageBooks: ['en'], role: 'USER', username: '' } as User;
@@ -126,26 +131,27 @@ export class DetailComponent implements OnInit, OnDestroy {
   }
 
   getSerie(serie: Serie): void {
-    if (serie) {
-      this.bookService.getSerie(serie.name, this.user.languageBooks)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: (data) => {
-            if (data) {
-              data.forEach((book) => {
-                const coverUrl = this.bookService.buildCoverImageUrl(book.id);
-                book.coverUrl = coverUrl || book.coverUrl || book.image;
-                book.image = undefined;
-              });
-              this.serie = data;
-            }
-          },
-          error: (error) => {
-          }
-        });
-    }
-  }
+    const name = serie?.name || undefined;
+    if (name === this.requestedSeriesName) return;
 
+    this.seriesRequest?.unsubscribe();
+    this.serie = [];
+    this.requestedSeriesName = name;
+    if (!name) return;
+
+    this.seriesRequest = this.bookService.getSerie(name, this.user.languageBooks)
+      .pipe(takeUntil(this.detailClosed$), takeUntil(this.destroy$))
+      .subscribe({
+        next: data => {
+          this.serie = (data || []).map(book => ({
+            ...book,
+            coverUrl: this.bookService.buildCoverImageUrl(book.id) || book.coverUrl || book.image,
+            image: undefined
+          }));
+        },
+        error: () => { this.requestedSeriesName = undefined; }
+      });
+  }
 
   getSimilar(similar: string[]): void {
     if (similar) {
@@ -238,7 +244,7 @@ export class DetailComponent implements OnInit, OnDestroy {
     }
 
     this.bookService.getBookId(book.id)
-      .pipe(takeUntil(this.destroy$))
+      .pipe(takeUntil(this.detailClosed$), takeUntil(this.destroy$))
       .subscribe({
         next: (fullBook) => {
           if (!fullBook || this.selected?.id !== book.id) {
@@ -248,7 +254,6 @@ export class DetailComponent implements OnInit, OnDestroy {
           const hydratedBook = this.prepareBookForDetail({ ...fullBook, image: this.selected.image });
           this.selected = hydratedBook;
           this.selectedImage = hydratedBook.image;
-          this.serie.length = 0;
           this.similar.length = 0;
           this.recommendations.length = 0;
           this.getSerie(hydratedBook.serie);
@@ -395,6 +400,20 @@ export class DetailComponent implements OnInit, OnDestroy {
   }
 
 
+  private readerVisible = false;
+
+  @HostListener('document:visibilitychange')
+  updateReadingTime(): void {
+    if (!this.readerVisible) return;
+    if (document.hidden) this.reading.stopTiming();
+    else this.reading.startTiming();
+  }
+
+  closeReadingSession(): void {
+    if (this.readerVisible) this.reading.stopTiming();
+    this.readerVisible = false;
+  }
+
   viewEpub() {
     this.showEpub = true;
 
@@ -409,9 +428,19 @@ export class DetailComponent implements OnInit, OnDestroy {
               this.book = Epub(file);
 
               this.rendition = this.book.renderTo("viewer", { flow: "paginated", method: "continuous", width: "100%", height: "97%" });
-              this.displayed = this.rendition.display();
+              const openedBook = this.selected;
+              const previous = this.reading.current;
+              this.rendition.on('relocated', (location) => {
+                if (this.showEpub) this.reading.save(openedBook, location.start?.cfi, location.start?.percentage);
+              });
+              const target = previous?.id === openedBook.id ? previous.cfi : undefined;
+              this.displayed = this.rendition.display(target);
 
-              this.displayed.then((renderer) => {
+              this.displayed.then(() => {
+                if (this.showEpub) {
+                  this.readerVisible = true;
+                  this.reading.startTiming();
+                }
               }).catch((error) => {
                 console.error('Error displaying epub:', error);
                 this.handleEpubError();
@@ -566,6 +595,8 @@ export class DetailComponent implements OnInit, OnDestroy {
   @Output() eventClose: EventEmitter<void> = new EventEmitter<void>();
 
   close() {
+    this.detailClosed$.next();
+    this.requestedSeriesName = undefined;
     this.eventClose.emit();
   }
 
@@ -660,6 +691,8 @@ export class DetailComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.closeReadingSession();
+    this.detailClosed$.complete();
     this.destroy$.next();
     this.destroy$.complete();
   }

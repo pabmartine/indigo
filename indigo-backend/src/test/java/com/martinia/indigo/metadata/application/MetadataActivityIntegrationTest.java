@@ -142,6 +142,17 @@ class MetadataActivityIntegrationTest extends BaseIndigoIntegrationTest {
         assertFalse(item.containsKey("changes"));
         assertFalse(item.containsKey("events"));
         assertEquals(1, activity.historyEntry(item.getString("_id")).getList("changes", Document.class).size());
+        var firstPage = activity.historyPage(0, 25, null, null, null, null);
+        assertEquals(125L, firstPage.getLong("total"));
+        assertEquals("operation-124", firstPage.getList("items", Document.class).get(0).getString("_id"));
+
+        var lastPage = activity.historyPage(6, 20, "AUTHORS", "ERROR", "[literal]", null);
+        assertEquals(125L, lastPage.getLong("total"));
+        assertEquals(5, lastPage.getList("items", Document.class).size());
+        var pastEnd = activity.historyPage(7, 20, "AUTHORS", "ERROR", "[literal]", null);
+        assertEquals(125L, pastEnd.getLong("total"));
+        assertTrue(pastEnd.getList("items", Document.class).isEmpty());
+
         assertThrows(ResponseStatusException.class, () -> activity.historyPage(-1, 25, null, null, null, null));
         assertThrows(ResponseStatusException.class, () -> activity.historyPage(0, 500, null, null, null, null));
         assertThrows(ResponseStatusException.class, () -> activity.historyPage(0, 25, null, "INVALID", null, null));

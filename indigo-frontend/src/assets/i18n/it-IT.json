@@ -1,5 +1,16 @@
 {
 	"locale": {
+		"library": {
+			"name": "La mia biblioteca",
+			"navigation": "Apri navigazione",
+			"closeNavigation": "Chiudi navigazione",
+			"clearSearch": "Cancella ricerca",
+			"featured": "Lettura in evidenza",
+			"openBook": "Apri libro",
+			"view": "Vista catalogo",
+			"grid": "Griglia",
+			"list": "Elenco"
+		},
 		"header": {
 			"title": "INDIGO",
 			"user": "User",

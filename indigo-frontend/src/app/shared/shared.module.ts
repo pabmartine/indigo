@@ -29,6 +29,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { PasswordModule } from 'primeng/password';
 
 // Shared Components
+import { BookCoverComponent } from './book-cover/book-cover.component';
 import { BookGridComponent } from './book-grid/book-grid.component';
 import { LazyImageDirective } from './directives/lazy-image.directive';
 
@@ -40,6 +41,7 @@ import { LazyImageDirective } from './directives/lazy-image.directive';
  */
 @NgModule({
   declarations: [
+    BookCoverComponent,
     BookGridComponent,
     LazyImageDirective
   ],
@@ -101,6 +103,7 @@ import { LazyImageDirective } from './directives/lazy-image.directive';
     OverlayPanelModule,
     ConfirmDialogModule,
     // Shared components
+    BookCoverComponent,
     BookGridComponent,
     LazyImageDirective
   ]

@@ -1,0 +1,81 @@
+:root {
+  --type-page-title: clamp(2rem, 3vw, 2.5rem);
+  --type-feature-title: clamp(1.625rem, 2.5vw, 2rem);
+  --type-section-title: clamp(1.375rem, 2vw, 1.5rem);
+  --type-card-title: 1rem;
+  --type-body: .875rem;
+  --type-secondary: .75rem;
+  --type-caption: .6875rem;
+}
+
+body { font-size: var(--type-body); }
+
+.library-welcome h1 { font-size: var(--type-page-title); }
+
+.library-content :is(.library-feature, .library-directory-intro) h2,
+.p-dialog.library-detail .book-detail-title {
+  font-size: var(--type-feature-title);
+}
+
+.p-dialog.library-detail app-detail .book-detail-title {
+  font-size: calc(var(--type-feature-title) - 1pt);
+}
+
+.p-dialog.library-detail app-detail .book-title-buttons
+  :is(.book-title-button, .book-title-button-favorite, .p-speeddial-button) > .p-button-icon {
+  font-size: calc(24px - 1pt);
+}
+
+.library-content .page-title,
+.library-content h2.page-title,
+.library-content .library-results-heading h2 {
+  font-size: var(--type-section-title);
+}
+
+.library-content :is(app-books, app-recommendations) .books-grid .title,
+.library-shell app-categories .category-info-top .title,
+.library-content .library-series-card-title,
+.library-content .library-author-copy strong,
+.library-content .notification-row strong,
+.library-content .settings :is(.metadata-task-title, .metadata-section-title, .settings-subheading) {
+  font-size: var(--type-card-title);
+}
+
+.library-welcome p,
+.library-content :is(.library-feature, .library-directory-intro) p,
+.library-content .notification-row p,
+.library-content :is(.settings-hint, .metadata-task-description, .index-details),
+.library-detail :is(.book-detail-comment, .review-comment) {
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+
+.library-content :is(app-books, app-recommendations) .books-grid .subtitle,
+.library-content :is(app-books, app-recommendations) .books-grid .subtitle a,
+.library-shell app-categories .category-info-bottom .subtitle,
+.library-content :is(.library-author-copy small, .library-series-card-footer, .stat-item div span),
+.library-content .library-results-heading h2 small,
+.library-content .notification-row small {
+  font-size: var(--type-secondary);
+}
+
+.library-content :is(.section-eyebrow, .library-feature-label, .library-genre, .library-series-volume,
+  .authors-feature-label, .library-author-action),
+.library-welcome small,
+.library-sidebar :is(.library-rail-label, .mini-heading) {
+  font-size: var(--type-caption);
+}
+
+.library-shell :is(.library-nav-link, .library-search input, .library-action),
+.library-content :is(.p-dropdown-label, .p-multiselect-label, .p-inputtext, .p-button-label, label),
+.p-dialog :is(.p-dropdown-label, .p-multiselect-label, .p-inputtext, .p-button-label, label),
+.login :is(.p-inputtext, .p-button-label, label) {
+  font-size: var(--type-body);
+}
+
+.library-content :is(.p-datatable td, .p-datatable th),
+.library-content .library-catalog-footer {
+  font-size: var(--type-secondary);
+}
+
+.p-dialog .p-dialog-title { font-size: var(--type-section-title); }

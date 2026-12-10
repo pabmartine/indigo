@@ -55,7 +55,7 @@ export class AuthorsComponent implements OnInit, OnDestroy, AfterViewInit {
     { label: 'Name (Asc)', value: 'name,asc' },
     { label: 'Name (Desc)', value: 'name,desc' }
   ];
-  selectedSort: string;
+  selectedSort: string = 'numBooks.total,desc';
 
   user: User;
 
@@ -96,8 +96,8 @@ export class AuthorsComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngOnInit(): void {
-    this.initializeSortOptions();
     this.reset();
+    this.initializeSortOptions();
   }
 
   ngAfterViewInit(): void {
@@ -147,6 +147,7 @@ export class AuthorsComponent implements OnInit, OnDestroy, AfterViewInit {
               { label: translations['locale.authors.order_by.sort.asc'] || 'Name (Asc)', value: 'name,asc' },
               { label: translations['locale.authors.order_by.sort.desc'] || 'Name (Desc)', value: 'name,desc' }
             ];
+            this.cdr.markForCheck();
             this.cdr.detectChanges();
           }
         },
@@ -334,6 +335,7 @@ export class AuthorsComponent implements OnInit, OnDestroy, AfterViewInit {
             const favoritesWithCovers = this.mapAuthorsWithCover(data || []);
             this.favorites = favoritesWithCovers;
             this.favoritesCache = [...favoritesWithCovers];
+            this.cdr.markForCheck();
             this.cdr.detectChanges();
             resolve();
           },
@@ -360,16 +362,14 @@ export class AuthorsComponent implements OnInit, OnDestroy, AfterViewInit {
     this.page = 0;
     this.lastPage = 0;
 
-    this.selectedSort = sessionStorage.getItem('authors_order');
-    if (!this.selectedSort) {
-      this.sort = "name";
-      this.order = "asc";
-      this.selectedSort = this.sort + "," + this.order;
-    } else {
-      const index = this.selectedSort.indexOf(",");
-      this.sort = this.selectedSort.slice(0, index);
-      this.order = this.selectedSort.slice(index + 1);
-    }
+    const storedSort = sessionStorage.getItem('authors_order');
+    this.selectedSort = this.sorts.some(option => option.value === storedSort)
+      ? storedSort : 'numBooks.total,desc';
+    [this.sort, this.order] = this.selectedSort.split(',');
+  }
+
+  initials(name: string): string {
+    return (name || '').trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase();
   }
 
   showDetails(author: Author): void {
@@ -390,6 +390,7 @@ export class AuthorsComponent implements OnInit, OnDestroy, AfterViewInit {
             }
             this.authorComponent.showDetails(authorData);
             this.showDetail = true;
+            this.cdr.markForCheck();
             this.cdr.detectChanges();
           },
           error: () => {
@@ -397,6 +398,7 @@ export class AuthorsComponent implements OnInit, OnDestroy, AfterViewInit {
             fallback.image = fallback.image || this.authorService.buildCoverImageUrl(fallback.id);
             this.authorComponent.showDetails(fallback);
             this.showDetail = true;
+            this.cdr.markForCheck();
             this.cdr.detectChanges();
           }
         });
@@ -444,6 +446,7 @@ export class AuthorsComponent implements OnInit, OnDestroy, AfterViewInit {
             }
             this.authorComponent.showDetails(authorData);
             this.showDetail = true;
+            this.cdr.markForCheck();
             this.cdr.detectChanges();
           }
         },

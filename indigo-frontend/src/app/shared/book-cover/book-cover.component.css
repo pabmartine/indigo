@@ -1,0 +1,236 @@
+app-book-cover {
+  display: block;
+  width: var(--book-cover-width, 100%);
+  aspect-ratio: 313 / 501;
+}
+
+.book-cover-frame {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 313 / 501;
+  container-type: inline-size;
+}
+
+.book-scene {
+  --depth: 13cqi;
+  --half: 6.5cqi;
+  --board: #53524e;
+  --duration: .48s;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  width: 100%;
+  height: 100%;
+  position: relative;
+  perspective: 450cqi;
+  perspective-origin: 50% 0%;
+  outline-offset: 8px;
+}
+
+.book-scene::before {
+  content: "";
+  position: absolute;
+  inset: 5% 0 -1% 3%;
+  background: #26211c;
+  filter: blur(clamp(8px, 6cqi, 15px));
+  opacity: .25;
+  transform: translate(clamp(5px, 4cqi, 10px), clamp(6px, 4.8cqi, 12px));
+  border-radius: 6px;
+  transition: transform var(--duration) var(--ease), opacity var(--duration) var(--ease);
+  pointer-events: none;
+}
+
+.book-3d {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  /* Frontal en reposo, sin estrechamiento ni deformación. */
+  transform: translateZ(calc(-1 * var(--half))) rotateY(0deg);
+  transition: transform var(--duration) var(--ease);
+}
+
+.book-scene:is(:hover, :focus-visible) .book-3d,
+.book-item:hover .book-scene .book-3d,
+.book-list-item:hover .book-scene .book-3d {
+  transform: translateY(-4px) translateZ(calc(-1 * var(--half))) rotateY(-28deg);
+}
+
+.book-scene:is(:hover, :focus-visible)::before,
+.book-item:hover .book-scene::before,
+.book-list-item:hover .book-scene::before {
+  transform: translate(clamp(7px, 5.2cqi, 13px), clamp(6px, 4.8cqi, 12px)) scaleX(.91);
+  opacity: .30;
+}
+
+.book-cover-face,
+.book-back-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px 3px 3px 2px;
+  background: var(--board);
+}
+
+.book-cover-face {
+  transform: translateZ(var(--half));
+  overflow: hidden;
+  backface-visibility: hidden;
+  box-shadow: inset 0 0 0 1px #ffffff18;
+}
+
+.book-back-face {
+  transform: translateZ(calc(-1 * var(--half))) rotateY(180deg);
+}
+
+/* El canto es una cara real, perpendicular a la cubierta.
+   Los primeros y últimos 2px representan el grosor de las tapas. */
+.book-pages-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: var(--depth);
+  transform-origin: left center;
+  transform: translateZ(var(--half)) rotateY(90deg);
+  background: linear-gradient(90deg, var(--board) 0 2px, #0000 2px calc(100% - 2px), var(--board) calc(100% - 2px)),
+              linear-gradient(180deg, #0005 0 2px, transparent 3px calc(100% - 3px), #0005 calc(100% - 2px)),
+              linear-gradient(90deg, #0003, transparent 25%, #0001 75%, #0004),
+              repeating-linear-gradient(90deg, #f3efe4 0 1px, #d2ccbf 1px 2px, #ebe6da 2px 3px);
+  backface-visibility: hidden;
+}
+
+.book-spine-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: var(--depth);
+  transform-origin: right center;
+  transform: translateZ(var(--half)) rotateY(-90deg);
+  background: var(--board);
+  backface-visibility: hidden;
+}
+
+/* Caras horizontales del bloque, en el mismo sistema 3D. */
+.book-edge-horizontal {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: var(--depth);
+  background: linear-gradient(180deg, var(--board) 0 2px, transparent 2px calc(100% - 2px), var(--board) calc(100% - 2px)),
+              repeating-linear-gradient(180deg, #eee9de 0 1px, #d5cfc2 1px 2px, #eae5da 2px 3px);
+  backface-visibility: hidden;
+}
+
+.book-edge-top {
+  top: 0;
+  transform-origin: center top;
+  transform: translateZ(var(--half)) rotateX(-90deg);
+}
+
+.book-edge-bottom {
+  top: 100%;
+  transform-origin: center top;
+  transform: translateZ(calc(-1 * var(--half))) rotateX(90deg);
+}
+
+.book-cover-face img.book-cover-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+  perspective: none;
+  cursor: pointer;
+}
+
+.book-cover-face img.book-cover-img[src$="unknown.jpg"] {
+  opacity: 0;
+}
+
+.book-cover-face .library-type-cover {
+  border-radius: 0;
+}
+
+.book-cover-face .library-type-cover strong {
+  font-size: clamp(12px, 12cqi, 24px);
+}
+
+.book-cover-face .library-type-cover small {
+  font-size: clamp(7px, 5.5cqi, 9px);
+}
+
+.book-cover-face .library-type-cover span {
+  font-size: clamp(9px, 7.5cqi, 12px);
+}
+
+.book-cover-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(90deg, #0005, #fff3 1%, #0002 2.4%, #0004 3.2%, #fff1 4.5%, transparent 6.5%, transparent 98.5%, #0002);
+  box-shadow: inset 0 1px 0 #ffffff35, inset 0 -1px 0 #0003;
+}
+
+/* Dimensiones contextuales en vistas específicas */
+.book-list-cover-scene {
+  --book-cover-width: 100px;
+  flex-shrink: 0;
+}
+
+.book-detail-cover-scene {
+  --book-cover-width: clamp(150px, 48vw, 235px);
+  margin: 4px auto 12px;
+}
+
+.book-chapter-cover-scene {
+  --book-cover-width: 125px;
+  margin: 0 auto 1rem;
+}
+
+.book-related-cover-scene {
+  --book-cover-width: 150px;
+  margin-bottom: 0.5rem;
+  cursor: pointer;
+}
+
+@media (max-width: 1200px) {
+  .book-related-cover-scene {
+    --book-cover-width: 136px;
+  }
+}
+
+@media (max-width: 992px) {
+  .book-related-cover-scene {
+    --book-cover-width: 126px;
+  }
+}
+
+@media (max-width: 768px) {
+  .book-related-cover-scene {
+    --book-cover-width: 116px;
+  }
+}
+
+@media (max-width: 576px) {
+  .book-related-cover-scene {
+    --book-cover-width: 106px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-3d,
+  .book-scene::before {
+    transition: none;
+  }
+
+  .book-scene:is(:hover, :focus-visible) .book-3d,
+  .book-item:hover .book-scene .book-3d,
+  .book-list-item:hover .book-scene .book-3d {
+    transform: translateZ(calc(-1 * var(--half)));
+  }
+}

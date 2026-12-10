@@ -1,5 +1,16 @@
 {
     "locale": {
+        "library": {
+            "name": "La meva biblioteca",
+            "navigation": "Obre la navegació",
+            "closeNavigation": "Tanca la navegació",
+            "clearSearch": "Esborra la cerca",
+            "featured": "Lectura destacada",
+            "openBook": "Obre el llibre",
+            "view": "Vista del catàleg",
+            "grid": "Quadrícula",
+            "list": "Llista"
+        },
         "header": {
             "title": "INDIGO",
             "user": "Usuari",

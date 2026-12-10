@@ -61,7 +61,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .author-item {
+  .author-item:not(.library-author-card) {
     max-width: 150px;
   }
 
@@ -95,7 +95,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .author-item {
+  .author-item:not(.library-author-card) {
     max-width: 140px;
   }
 
@@ -151,7 +151,12 @@
   text-decoration: underline;
 }
 
-/* Individual author item card */
+.author-item.library-author-card {
+  flex-direction: row;
+  align-items: center;
+  max-width: none;
+  text-align: left;
+}
 .author-item {
   background-color: #fff;
   border-radius: 8px;

@@ -1,97 +1,85 @@
 <p-toast position="top-center" [showTransformOptions]="'translateY(-100%)'"></p-toast>
 
-<p-card>
-  <div class="authors-page-container">
-    <div *ngIf="favorites?.length > 0">
-        <div class="authors-header">
-          <div class="p-col-12 p-md-6">
-            <span class="page-title">
-              {{'locale.authors.favorites.title' | translate}}
-            </span>
-          </div>
-        </div>
-
-        <div class="authors-grid">
-          <div *ngFor="let author of favorites; trackBy: trackByAuthorId" class="author-item" (click)="showDetails(author)">
-            <div class="user_avatar">
-              <img [appLazyImage]="author.image"
-                   [lazySource]="author.originalImage"
-                   [lazyPlaceholder]="'./assets/images/avatar3.jpg'"
-                   (lazyLoaded)="author.image = $event"
-                   class="avatar"
-                   style="cursor: pointer;"
-                   [alt]="author.name"
-                   [class.loading-image]="!author.image" />
-
-              <a href="javascript:;"
-                 style="cursor: pointer;"
-                 tabindex="0"
-                 (keyup.enter)="showDetails(author)">
-                <span class="title">{{author.name}}</span>
-                <span class="subtitle">{{author.numBooks}} {{'locale.authors.total' | translate}}</span>
-              </a>
-            </div>
-          </div>
-        </div>
+<div class="authors-page-container">
+  <section class="library-directory-intro">
+    <div class="library-directory-copy">
+      <small class="section-eyebrow">VOCES QUE TE ACOMPAÑAN</small>
+      <h2>Detrás de cada historia, una voz única.</h2>
+      <p>Vuelve a tus autores favoritos o encuentra una nueva mirada entre las páginas de tu biblioteca.</p>
     </div>
-
-    <div>
-        <div class="authors-header">
-          <div class="p-col-12 p-md-6">
-            <span class="page-title">
-              {{title}}
-            </span>
-          </div>
-          <div class="p-col-12 p-md-6" style="text-align: right;">
-            <p-dropdown [options]="sorts"
-                        [(ngModel)]="selectedSort"
-                        (onChange)="onChange($event)"
-                        class="sortBy"
-                        *ngIf="sorts && sorts.length > 0">
-              <ng-template let-item pTemplate="selectedItem">
-                <span style="vertical-align:middle">{{item?.label || 'Sort Option'}}</span>
-              </ng-template>
-              <ng-template let-item pTemplate="item">
-                <span>{{item?.label || 'Unknown'}}</span>
-              </ng-template>
-            </p-dropdown>
-          </div>
-        </div>
-
-
-        <!-- Authors grid -->
-        <div #catalogGrid class="authors-grid">
-            <div *ngFor="let author of authors; trackBy: trackByAuthorId" class="author-item" (click)="showDetails(author)">
-
-              <div class="user_avatar">
-                <img [appLazyImage]="author.image"
-                     [lazySource]="author.originalImage"
-                     [lazyPlaceholder]="'./assets/images/avatar3.jpg'"
-                     (lazyLoaded)="author.image = $event"
-                     class="avatar"
-                     style="cursor: pointer;"
-                     [alt]="author.name"
-                     [class.loading-image]="!author.image" />
-
-                <a href="javascript:;"
-                   style="cursor: pointer;"
-                   tabindex="0"
-                   (keyup.enter)="showDetails(author)">
-                  <span class="title">{{author.name}}</span>
-                  <span class="subtitle">{{author.numBooks}} {{'locale.authors.total' | translate}}</span>
-                </a>
-              </div>
-
-            </div>
-        </div>
-        <div #scrollSentinel class="scroll-sentinel" aria-hidden="true"></div>
-
+    <div class="library-directory-visual">
+    <ng-container *ngIf="(favorites[0] || authors[0]) as featured">
+      <small class="authors-feature-label">AUTOR DESTACADO</small>
+      <button type="button" class="authors-feature library-featured-author" (click)="showDetails(featured)">
+        <ng-container *ngTemplateOutlet="authorAvatar; context: {$implicit: featured}"></ng-container>
+        <span class="library-author-copy"><strong>{{ featured.name }}</strong>
+          <small>{{ featured.numBooks | number }} {{ 'locale.authors.total' | translate }}</small>
+        </span>
+        <i class="pi pi-angle-right" aria-hidden="true"></i>
+      </button>
+    </ng-container>
     </div>
-  </div>
-</p-card>
+  </section>
+
+  <ng-template #authorAvatar let-author>
+    <span class="library-author-avatar" aria-hidden="true">
+      {{ initials(author.name) }}
+      <img *ngIf="author.originalImage" [appLazyImage]="author.image"
+           [lazySource]="author.originalImage" [lazyPlaceholder]="'./assets/images/avatar3.jpg'" alt="">
+    </span>
+  </ng-template>
+
+  <ng-template #authorCard let-author>
+    <ng-container *ngTemplateOutlet="authorAvatar; context: {$implicit: author}"></ng-container>
+    <span class="library-author-copy">
+      <strong>{{ author.name }}</strong>
+      <small>{{ author.numBooks | number }} {{ 'locale.authors.total' | translate }}</small>
+    </span>
+    <span class="library-author-action">Ver libros <i class="pi pi-angle-right" aria-hidden="true"></i></span>
+  </ng-template>
+
+  <section *ngIf="favorites.length">
+    <header class="library-results-heading">
+      <div><small class="section-eyebrow">TU ESTANTERÍA</small>
+        <h2>Autores que sigues <small>{{ favorites.length | number }}</small></h2>
+      </div>
+    </header>
+    <div class="authors-grid">
+      <button *ngFor="let author of favorites; trackBy: trackByAuthorId" type="button"
+              class="author-item library-author-card" (click)="showDetails(author)">
+        <ng-container *ngTemplateOutlet="authorCard; context: {$implicit: author}"></ng-container>
+      </button>
+    </div>
+  </section>
+
+  <section>
+    <header class="library-results-heading">
+      <div>
+        <small class="section-eyebrow">TU COLECCIÓN</small>
+        <h2>Explora tus autores <small>{{ total | number }}</small></h2>
+      </div>
+      <p-dropdown [options]="sorts" [(ngModel)]="selectedSort" (onChange)="onChange($event)"
+                  class="sortBy" ariaLabel="Ordenar autores" *ngIf="sorts && sorts.length > 0">
+        <ng-template let-item pTemplate="selectedItem">
+          <span style="vertical-align:middle">{{item?.label || 'Sort Option'}}</span>
+        </ng-template>
+        <ng-template let-item pTemplate="item">
+          <span>{{item?.label || 'Unknown'}}</span>
+        </ng-template>
+      </p-dropdown>
+    </header>
+    <div #catalogGrid class="authors-grid">
+      <button *ngFor="let author of authors; trackBy: trackByAuthorId" type="button"
+              class="author-item library-author-card" (click)="showDetails(author)">
+        <ng-container *ngTemplateOutlet="authorCard; context: {$implicit: author}"></ng-container>
+      </button>
+    </div>
+    <div #scrollSentinel class="scroll-sentinel" aria-hidden="true"></div>
+  </section>
+</div>
 
 <div class="book">
-  <p-dialog [(visible)]="showDetail"
+  <p-dialog styleClass="library-detail" [(visible)]="showDetail"
             [modal]="true"
             [draggable]="false"
             [resizable]="false"
@@ -104,7 +92,7 @@
                 (eventAuthor)="refreshAuthor($event)"></app-author>
   </p-dialog>
 
-  <p-dialog [(visible)]="showBookDetail"
+  <p-dialog styleClass="library-detail" [(visible)]="showBookDetail"
             [modal]="true"
             [draggable]="false"
             [resizable]="false"

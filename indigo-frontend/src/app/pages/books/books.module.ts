@@ -1,3 +1,4 @@
+import { PaginatorModule } from 'primeng/paginator';
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { DetailSharedModule } from 'src/app/shared/detail-shared.module';
@@ -18,6 +19,7 @@ const routes: Routes = [
   ],
   imports: [
     DetailSharedModule,
+    PaginatorModule,
     RouterModule.forChild(routes)
   ]
 })

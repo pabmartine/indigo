@@ -1,27 +1,42 @@
 <p-toast position="top-center" [showTransformOptions]="'translateY(-100%)'"></p-toast>
 
 <p-card>
-  <div class="content-header p-grid">
-    <div class="p-col-12 p-md-6">
-      <span class="page-title">
-        {{title}}
-      </span>
+  <section class="library-directory-intro library-category-intro">
+    <div>
+      <small class="section-eyebrow">EXPLORA POR GÉNERO</small>
+      <h2>Una lectura para cada momento.</h2>
+      <p>Elige una categoría para descubrir los libros de tu biblioteca.</p>
     </div>
-    <div class="p-col-12 p-md-6" style="text-align: right;">
-      <p-dropdown [options]="sorts" [(ngModel)]="selectedSort" (onChange)="onChange($event)"  class="sortBy" *ngIf="sorts && sorts.length > 0">
-        <ng-template let-item pTemplate="selectedItem">
-          <span style="vertical-align:middle">{{item?.label || 'Sort Option'}}</span>
-        </ng-template>
-        <ng-template let-item pTemplate="item">
-          <span>{{item?.label || 'Unknown'}}</span>
-        </ng-template>
-      </p-dropdown>
+    <div class="library-directory-visual" *ngIf="featuredTag as featured">
+      <small class="authors-feature-label">CATEGORÍA DESTACADA</small>
+      <button type="button" class="authors-feature library-featured-author library-featured-category"
+              (click)="getBooksByTag(featured)">
+        <span class="library-category-thumbnail" aria-hidden="true">
+          <i class="pi pi-tag"></i>
+          <img [appLazyImage]="featured.image" [lazySource]="featured.originalImage"
+               [lazyPlaceholder]="'./assets/images/unknown.jpg'" alt="">
+        </span>
+        <span class="library-author-copy">
+          <strong>{{ featured.name }}</strong>
+          <small>{{ featured.numBooks | number }} {{ 'locale.tags.total' | translate }}</small>
+        </span>
+        <i class="pi pi-angle-right" aria-hidden="true"></i>
+      </button>
     </div>
-  </div>
+  </section>
 
+  <header class="library-results-heading">
+    <div>
+      <small class="section-eyebrow">TU COLECCIÓN</small>
+      <h2>Explora tus categorías <small>{{ total | number }}</small></h2>
+    </div>
+    <p-dropdown [options]="sorts" optionLabel="label" optionValue="value" [(ngModel)]="selectedSort"
+                [placeholder]="selectedSortLabel"
+                (onChange)="onChange($event)" ariaLabel="Ordenar categorías"></p-dropdown>
+  </header>
 
   <div #catalogGrid class="categories-grid">
-    <div *ngFor="let tag of tags; trackBy: trackByTagId" class="category-item" (click)="getBooksByTag(tag)">
+    <div *ngFor="let tag of tags; trackBy: trackByTagId" class="category-item">
       <div class="category-cover-container">
         <img [appLazyImage]="tag.image"
              [lazySource]="tag.originalImage"
@@ -31,24 +46,30 @@
              alt="{{ tag.name }}"/>
       </div>
       <div class="category-info-top">
-        <span class="title" title="{{ tag.name }}">{{tag.name}}</span>
-        <a href="javascript:;" (click)="sourceTag = tag; menu.toggle($event); $event.stopPropagation();" *ngIf="showMenu()">
-          <span class="category-list-icon pi pi-ellipsis-v"></span>
-        </a>
+        <span class="title" [title]="tag.name">{{ tag.name }}</span>
+        <button *ngIf="showMenu()" type="button" class="category-actions"
+                [attr.aria-label]="'Opciones de ' + tag.name"
+                aria-haspopup="menu" [attr.aria-expanded]="menu.visible && sourceTag === tag"
+                pTooltip="Opciones de categoría" tooltipPosition="top" [showDelay]="350"
+                [tooltipDisabled]="menu.visible"
+                (click)="sourceTag = tag; menu.toggle($event)">
+          <i class="pi pi-ellipsis-v" aria-hidden="true"></i>
+        </button>
       </div>
       <div class="category-info-bottom">
         <span class="subtitle">{{tag.numBooks}} {{'locale.tags.total' | translate}}</span>
       </div>
+      <button type="button" class="category-open" [attr.aria-label]="tag.name" (click)="getBooksByTag(tag)"></button>
     </div>
   </div>
 
   <div #scrollSentinel class="scroll-sentinel" style="height: 20px;"></div>
 </p-card>
 
-<p-tieredMenu #menu [model]="items" [popup]="true"></p-tieredMenu>
+<p-tieredMenu #menu [model]="items" [popup]="true" appendTo="body" styleClass="library-category-menu"></p-tieredMenu>
 
 <div class="tag-dialogs">
-  <p-dialog header="{{'locale.tags.actions.rename.title' | translate}}" [(visible)]="rename" [style]="{width: '720px'}"
+  <p-dialog header="{{'locale.tags.actions.rename.title' | translate}}" [(visible)]="rename" [closable]="!saving" [closeOnEscape]="!saving" [style]="{width: '720px'}"
     [baseZIndex]="10000" [modal]="true" [focusOnShow]="false" position="top">
 
     <div class="rename p-fluid">
@@ -68,13 +89,13 @@
     </div>
 
     <p-footer>
-      <button type="button" pButton (click)="doRename(); rename=false" label="{{'locale.buttons.accept' | translate}}"
-        [disabled]="!renameValid"></button>
-      <button type="button" pButton (click)="rename=false" label="{{'locale.buttons.cancel' | translate}}"></button>
+      <button type="button" pButton (click)="doRename()" label="{{'locale.buttons.accept' | translate}}"
+        [disabled]="!renameValid || saving" [loading]="saving"></button>
+      <button type="button" pButton (click)="rename=false" [disabled]="saving" label="{{'locale.buttons.cancel' | translate}}"></button>
     </p-footer>
   </p-dialog>
 
-  <p-dialog header="{{'locale.tags.actions.merge.title' | translate}}" [(visible)]="merge" [style]="{width: '720px'}"
+  <p-dialog header="{{'locale.tags.actions.merge.title' | translate}}" [(visible)]="merge" [closable]="!saving" [closeOnEscape]="!saving" [style]="{width: '720px'}"
     [baseZIndex]="10000" [modal]="true" [focusOnShow]="false" position="top">
 
     <div class="merge p-fluid">
@@ -95,14 +116,14 @@
     </div>
 
     <p-footer>
-      <button type="button" pButton (click)="doMerge(); merge=false" label="{{'locale.buttons.accept' | translate}}"
-        [disabled]="!mergeValid"></button>
-      <button type="button" pButton (click)="merge=false" label="{{'locale.buttons.cancel' | translate}}"></button>
+      <button type="button" pButton (click)="doMerge()" label="{{'locale.buttons.accept' | translate}}"
+        [disabled]="!mergeValid || saving" [loading]="saving"></button>
+      <button type="button" pButton (click)="merge=false" [disabled]="saving" label="{{'locale.buttons.cancel' | translate}}"></button>
     </p-footer>
 
   </p-dialog>
 
-  <p-dialog header="{{'locale.tags.actions.image.title' | translate}}" [(visible)]="image" [style]="{width: '720px'}"
+  <p-dialog header="{{'locale.tags.actions.image.title' | translate}}" [(visible)]="image" [closable]="!saving" [closeOnEscape]="!saving" [style]="{width: '720px'}"
     [baseZIndex]="10000" [modal]="true" [focusOnShow]="false" position="top">
 
     <div class="image p-fluid">
@@ -122,9 +143,9 @@
     </div>
 
     <p-footer>
-      <button type="button" pButton (click)="doImage(); image=false" label="{{'locale.buttons.accept' | translate}}"
-        [disabled]="!imageValid"></button>
-      <button type="button" pButton (click)="image=false" label="{{'locale.buttons.cancel' | translate}}"></button>
+      <button type="button" pButton (click)="doImage()" label="{{'locale.buttons.accept' | translate}}"
+        [disabled]="!imageValid || saving" [loading]="saving"></button>
+      <button type="button" pButton (click)="image=false" [disabled]="saving" label="{{'locale.buttons.cancel' | translate}}"></button>
     </p-footer>
   </p-dialog>
 </div>

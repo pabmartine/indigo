@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
@@ -93,6 +94,8 @@ public class OpenLibraryIndexManager {
 
 	@PostConstruct
 	void resumeInterruptedJob() {
+		long started = System.nanoTime();
+		log.info("Checking local Open Library indexes");
         // application.yml disables automatic index creation; these lookups still need their indexes.
         var resolver = new org.springframework.data.mongodb.core.index.MongoPersistentEntityIndexResolver(
                 mongoTemplate.getConverter().getMappingContext());
@@ -102,9 +105,13 @@ public class OpenLibraryIndexManager {
                 com.martinia.indigo.metadata.infrastructure.mongo.entities.OpenLibraryAuthorMongoEntity.class)) {
             resolver.resolveIndexFor(type).forEach(index -> mongoTemplate.indexOps(type).ensureIndex(index));
         }
+		long indexesChecked = System.nanoTime();
 		jobRepository.findById(JOB_ID)
 				.filter(job -> job.getStatus() != null && job.getStatus().isRunning())
 				.ifPresent(this::submit);
+		log.info("Open Library startup check finished: indexesMs={} jobMs={}",
+				TimeUnit.NANOSECONDS.toMillis(indexesChecked - started),
+				TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - indexesChecked));
 	}
 
 	@PreDestroy

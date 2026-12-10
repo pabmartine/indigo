@@ -1,3 +1,4 @@
+import { TooltipModule } from 'primeng/tooltip';
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { SharedModule } from 'src/app/shared/shared.module';
@@ -18,6 +19,7 @@ const routes: Routes = [
   ],
   imports: [
     SharedModule,
+    TooltipModule,
     RouterModule.forChild(routes)
   ]
 })

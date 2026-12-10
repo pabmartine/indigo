@@ -1,4 +1,4 @@
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { AuthorsComponent } from '../pages/authors/authors.component';
 import { CategoriesComponent } from '../pages/categories/categories.component';
 import { SeriesComponent } from '../pages/series/series.component';
@@ -22,14 +22,15 @@ for (const kind of ['authors', 'categories', 'series']) {
       const router: any = {};
       const messages: any = { clear() {}, add() {} };
       const translate: any = { instant: (key: string) => key };
-      const cdr: any = { detectChanges() {} };
+      const cdr: any = { detectChanges() {}, markForCheck() {} };
+      const books: any = { getSerie: () => of([]) };
       const zone: any = {};
       const auth: any = { getCurrentUser: () => ({ username: '', languageBooks: ['es'] }) };
       component = kind === 'authors'
         ? new AuthorsComponent(service, router, messages, translate, cdr, zone, auth, {} as any)
         : kind === 'categories'
           ? new CategoriesComponent(service, router, messages, translate, cdr, zone, auth)
-          : new SeriesComponent(service, router, messages, translate, cdr, zone, auth);
+          : new SeriesComponent(service, books, router, messages, translate, cdr, zone, auth);
       component.reset();
       component.size = 2;
     });

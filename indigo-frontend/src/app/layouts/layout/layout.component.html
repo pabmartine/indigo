@@ -1,9 +1,17 @@
-<div class="layout" [ngClass]="{'sidebar-active': sideBar, 'topbar-active': topBar}">
-        <app-topbar [show]="topBar" (emitterTopBar)="showTopBar($event)"></app-topbar>
-        <app-header (emitterSideBar)="showSideBar($event)" (emitterTopBar)="showTopBar($event)"></app-header>
-        <app-sidebar [show]="sideBar" ></app-sidebar>
-        <div class="main">
-                <router-outlet></router-outlet>
+<div class="layout library-shell">
+  <app-sidebar [show]="sideBar" (dismiss)="showSideBar(false)"></app-sidebar>
+  <div class="library-main">
+    <app-header [showSideBar]="sideBar" (emitterSideBar)="showSideBar($event)"></app-header>
+    <main class="main library-content">
+      <header class="library-welcome">
+        <div><small>TU BIBLIOTECA, A TU RITMO</small>
+          <h1>{{ section === 'books' ? 'Todos tus libros' : section === 'recommendations' ? 'Tu próxima gran lectura' : (titleKey | translate) }}<span>.</span></h1>
+          <p>Un pequeño universo de historias esperando a ser descubierto.</p>
         </div>
-        <app-footer></app-footer>
+        <a routerLink="/search" class="library-action"><i class="pi pi-search" aria-hidden="true"></i>Encontrar un libro</a>
+      </header>
+      <router-outlet></router-outlet>
+    </main>
+    <app-footer></app-footer>
+  </div>
 </div>

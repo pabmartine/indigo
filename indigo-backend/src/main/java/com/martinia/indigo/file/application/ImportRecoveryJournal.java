@@ -6,6 +6,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import java.nio.file.*;
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import lombok.extern.slf4j.Slf4j;
@@ -40,10 +41,23 @@ public class ImportRecoveryJournal {
             return;
         }
         if (!Files.isDirectory(root)) return;
-        try (var files = Files.walk(root)) {
-            files.filter(path -> path.getFileName().toString().matches("\\.import-.*\\.bak\\.json"))
-                    .toList().forEach(this::recoverEntry);
-        } catch (IOException | java.io.UncheckedIOException exception) { log.error("Import recovery scan failed", exception); }
+        long started = System.nanoTime();
+        int markers = 0;
+        log.info("Checking library for interrupted imports");
+        try (var files = Files.find(root, Integer.MAX_VALUE, (path, attributes) -> {
+            if (!attributes.isRegularFile()) return false;
+            String name = path.getFileName().toString();
+            return name.startsWith(".import-") && name.endsWith(".bak.json");
+        })) {
+            var journals = files.toList();
+            markers = journals.size();
+            journals.forEach(this::recoverEntry);
+        } catch (IOException | java.io.UncheckedIOException exception) {
+            log.error("Import recovery scan failed", exception);
+        } finally {
+            log.info("Import recovery check finished: markers={} elapsedMs={}", markers,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+        }
     }
 
     private void recoverEntry(Path journal) {

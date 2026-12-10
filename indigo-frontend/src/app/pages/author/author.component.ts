@@ -1,5 +1,6 @@
 import { normalizeBookLanguages } from 'src/app/utils/book-languages';
-import { Component, EventEmitter, HostListener, OnInit, Output, ChangeDetectorRef } from '@angular/core';
+import { Component, EventEmitter, ElementRef, HostListener, OnDestroy, Output, ChangeDetectorRef } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { Author } from 'src/app/domain/author';
 import { MessageService } from 'primeng/api';
 import { MetadataService } from 'src/app/services/metadata.service';
@@ -18,7 +19,7 @@ import { ImageService } from 'src/app/utils/image.service';
   styleUrls: ['./author.component.css'],
   providers: [MessageService]
 })
-export class AuthorComponent implements OnInit {
+export class AuthorComponent implements OnDestroy {
 
   @Output() eventClose: EventEmitter<void> = new EventEmitter<void>();
   @Output() eventOpen: EventEmitter<void> = new EventEmitter<void>();
@@ -37,6 +38,11 @@ export class AuthorComponent implements OnInit {
 
   title: string;
   private adv_search: Search;
+  private readonly pageSize = 24;
+  private nextPage = 0;
+  private booksRequest?: Subscription;
+  private openTimer?: ReturnType<typeof setTimeout>;
+  private overflowTimer?: ReturnType<typeof setTimeout>;
 
   total: number;
 
@@ -48,10 +54,19 @@ export class AuthorComponent implements OnInit {
     public translate: TranslateService,
     private cdr: ChangeDetectorRef,
     private authState: AuthStateService,
-    private imageService: ImageService
+    private imageService: ImageService,
+    private element: ElementRef<HTMLElement>
   ) { }
 
-  ngOnInit(): void {
+  ngOnDestroy(): void {
+    this.cancelBookLoading();
+  }
+
+  private cancelBookLoading(): void {
+    this.booksRequest?.unsubscribe();
+    this.isLoadingBooks = false;
+    clearTimeout(this.openTimer);
+    clearTimeout(this.overflowTimer);
   }
 
   isAdmin() {
@@ -64,12 +79,13 @@ export class AuthorComponent implements OnInit {
     this.user = this.authState.getCurrentUser() || { languageBooks: ['en'], role: 'USER', username: '' } as User;
     this.getFavoriteAuthor();
     this.doSearch();
-    setTimeout(() => {
+    this.openTimer = setTimeout(() => {
       this.open();
     }, 200);
   }
 
   close() {
+    this.cancelBookLoading();
     this.eventClose.emit();
   }
 
@@ -198,19 +214,11 @@ export class AuthorComponent implements OnInit {
   }
 
   checkOverflowBooks() {
-    let row = document.getElementById('inlineBooks');
-    if (row) {
-      this.showExpandBooks = this.isOverFlowed(row);
-      // Forzar detección de cambios después de verificar overflow
-      this.cdr.detectChanges();
-    }
-  }
-
-  isOverFlowed(element) {
-    if (element) {
-      return element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth;
-    }
-    return false;
+    const rows = this.element.nativeElement.querySelectorAll<HTMLElement>('.inline');
+    this.showExpandBooks = this.expandBooks || this.books.length < this.total ||
+      Array.from(rows).some(row => row.clientWidth > 0 &&
+        (row.scrollHeight > row.clientHeight || row.scrollWidth > row.clientWidth));
+    this.cdr.markForCheck();
   }
 
   @HostListener('window:resize', ['$event'])
@@ -221,6 +229,9 @@ export class AuthorComponent implements OnInit {
   private doSearch() {
     this.total = 0;
     this.books = [];
+    this.nextPage = 0;
+    this.expandBooks = false;
+    this.showExpandBooks = false;
 
     this.adv_search = new Search();
     this.adv_search.author = this.selected.name;
@@ -230,9 +241,12 @@ export class AuthorComponent implements OnInit {
   }
 
   getAll(): void {
+    if (this.isLoadingBooks || (this.nextPage > 0 && this.books.length >= this.total)) return;
+
     this.isLoadingBooks = true;
     this.booksLoadFailed = false;
-    this.bookService.getAllSummaryPage(this.adv_search, 0, 500, "pubDate", "desc").subscribe({
+    this.booksRequest = this.bookService
+      .getAllSummaryPage(this.adv_search, this.nextPage, this.pageSize, "pubDate", "desc").subscribe({
       next: (response) => {
         this.isLoadingBooks = false;
         this.total = response.total || 0;
@@ -244,10 +258,11 @@ export class AuthorComponent implements OnInit {
           coverUrl: this.bookService.buildCoverImageUrl(book.id) || book.image
         }));
 
-        this.books = [...processedBooks];
+        this.books = [...this.books, ...processedBooks];
+        this.nextPage++;
         this.cdr.detectChanges();
 
-        setTimeout(() => {
+        this.overflowTimer = setTimeout(() => {
           this.checkOverflowBooks();
         }, 200);
       },

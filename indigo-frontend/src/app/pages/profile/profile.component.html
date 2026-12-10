@@ -2,7 +2,8 @@
 <div class="search">
   <p-card>
     <div class="content-header p-grid">
-      <div class="p-col-12">
+      <div class="p-col-12 library-profile-heading">
+        <span class="library-avatar" *ngIf="user.username" aria-hidden="true">{{ user.username.charAt(0).toUpperCase() }}</span>
         <span class="page-title" *ngIf="user.id">
           {{'locale.profile.title' | translate:param}}
         </span>
@@ -85,13 +86,11 @@
     <div class="books-grid">
       <div class="book-item" *ngFor="let book of books" (click)="showBookDetails(book)">
         <div class="book-cover-container">
-          <img class="book-cover"
-               [appLazyImage]="book.image"
-               [lazySource]="book.originalImage"
-               [lazyPlaceholder]="'./assets/images/unknown.jpg'"
-               (lazyLoaded)="book.image = $event"
-               [alt]="book.title || 'Book'"
-               [class.loading-image]="!book.image" />
+          <app-book-cover [title]="book.title"
+                          [author]="getFirstAuthor(book)"
+                          [image]="book.image"
+                          [lazySource]="book.originalImage"
+                          (lazyLoaded)="book.image = $event"></app-book-cover>
         </div>
         <div class="book-info">
           <span class="title" title="{{ book.title }}">{{book.title || 'Unknown Title'}}</span>
@@ -122,7 +121,7 @@
 
 <!-- MODALES PARA DETALLES DE LIBRO Y AUTOR -->
 <div class="book">
-  <p-dialog [(visible)]="showDetail"
+  <p-dialog styleClass="library-detail" [(visible)]="showDetail"
             [modal]="true"
             [draggable]="false"
             [resizable]="false"
@@ -135,7 +134,7 @@
                 (deleteBookEvent)="deleteBook($event)"></app-detail>
   </p-dialog>
 
-  <p-dialog [(visible)]="showAuthorDetail"
+  <p-dialog styleClass="library-detail" [(visible)]="showAuthorDetail"
             [modal]="true"
             [draggable]="false"
             [resizable]="false"

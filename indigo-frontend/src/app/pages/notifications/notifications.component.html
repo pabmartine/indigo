@@ -10,6 +10,15 @@
             </div>
         </div>
 
+        <section class="notification-list" aria-label="Actividad reciente">
+            <article class="notification-row" *ngFor="let notice of notifications | slice:0:10">
+              <i class="notice-icon pi pi-bell" aria-hidden="true"></i>
+              <div><strong>{{ 'locale.notifications.types.' + notice.type | translate }}</strong><p>{{ notice.kindle?.title || notice.message }}</p><small>{{ notice.date }}</small></div>
+              <span *ngIf="!notice.readAdmin" class="notification-unread" aria-label="Sin leer"></span>
+            </article>
+            <p *ngIf="!notifications?.length">{{ 'locale.messages.none' | translate }}</p>
+        </section>
+        <details class="library-notification-details"><summary>Historial y filtros</summary>
         <div class="content-body p-grid">
             <div class="p-fluid notifications-table-wrapper">
                 <p-table #dt [value]="notifications" responsiveLayout="stack" breakpoint="1280px" [paginator]="true"
@@ -206,5 +215,6 @@
                 </p-overlayPanel>
             </div>
         </div>
+    </details>
     </p-card>
 </div>

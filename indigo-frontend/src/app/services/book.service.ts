@@ -58,8 +58,8 @@ export class BookService {
     });
   }
 
-  getSerie(serie: string, languages: string[]): Observable<any> {
-    return this.http.get(this.endpoint + "/serie?serie=" + serie + "&languages=" + languages);
+  getSerie(serie: string, languages: string[]): Observable<Book[]> {
+    return this.http.get<Book[]>(this.endpoint + "/serie", { params: { serie, languages: languages.join(",") } });
   }
 
   getSimilar(similar: string[], languages: string[]): Observable<any> {

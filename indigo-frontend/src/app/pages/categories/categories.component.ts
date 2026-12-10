@@ -8,8 +8,8 @@ import { MenuItem } from 'primeng/api/menuitem';
 import { MessageService } from 'primeng/api';
 import { TranslateService } from '@ngx-translate/core';
 import { Search } from 'src/app/domain/search';
-import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { Observable, Subject } from 'rxjs';
+import { finalize, takeUntil } from 'rxjs/operators';
 import { AuthStateService } from 'src/app/services/auth-state.service';
 import { User } from 'src/app/domain/user';
 
@@ -31,6 +31,7 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
   items: MenuItem[];
 
   tags: Tag[] = [];
+  featuredTag?: Tag;
   sortedTags: Tag[];
   sourceTag: Tag = new Tag();
   targetTag: Tag;
@@ -52,6 +53,10 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
     { label: 'Name (Desc)', value: 'name,desc' }
   ];
   selectedSort: string;
+
+  get selectedSortLabel(): string {
+    return this.sorts.find(option => option.value === this.selectedSort)?.label || this.sorts[0].label;
+  }
 
   rename: boolean;
   merge: boolean;
@@ -93,6 +98,7 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
     this.initializeSortOptions();
     this.initializeMenuItems();
     this.reset();
+    this.loadFeaturedTag();
   }
 
   ngAfterViewInit(): void {
@@ -165,6 +171,21 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
         command: () => this.updateImage()
       }
     ];
+  }
+
+  private loadFeaturedTag(): void {
+    this.tagService.getSummaryPage(this.user.languageBooks, 0, 1, 'numBooks', 'desc')
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: ({ items }) => {
+          this.featuredTag = this.mapTagsWithCover(items || [])[0];
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.featuredTag = undefined;
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   private loadInitialData(): void {
@@ -303,6 +324,8 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
     this.messageService.clear();
     this.sortedTags = Object.assign([], this.tags);
     this.sortedTags.sort((a, b) => (a.name > b.name) ? 1 : -1);
+    this.newTag = null;
+    this.renameValid = false;
     this.rename = true;
   }
 
@@ -312,12 +335,15 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
     this.sortedTags.sort((a, b) => (a.name > b.name) ? 1 : -1);
     this.targetTag = this.sortedTags[0];
     this.merge = true;
+    this.validateMerge(null);
   }
 
   showImage(): void {
     this.messageService.clear();
     this.sortedTags = Object.assign([], this.tags);
     this.sortedTags.sort((a, b) => (a.name > b.name) ? 1 : -1);
+    this.background_image = null;
+    this.imageValid = false;
     this.image = true;
   }
 
@@ -352,7 +378,7 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
 
     this.messageService.clear();
 
-    if (found) {
+    if (found || !this.newTag?.trim()) {
       this.renameValid = false;
       this.messageService.add({
         key: "rename",
@@ -379,7 +405,7 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
   validateMerge(event): void {
     this.messageService.clear();
 
-    if (this.sourceTag == this.targetTag) {
+    if (!this.targetTag || this.sourceTag.id === this.targetTag.id) {
       this.mergeValid = false;
       this.messageService.add({
         key: "merge",
@@ -406,7 +432,7 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
   validateImage(event): void {
     this.messageService.clear();
 
-    if (!this.background_image.startsWith("http") || !this.background_image.includes(".")) {
+    if (!this.background_image?.startsWith("http") || !this.background_image.includes(".")) {
       this.imageValid = false;
       this.messageService.add({
         key: "image",
@@ -427,79 +453,46 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
-  doRename(): void {
-    this.tagService.rename(this.sourceTag.id, this.newTag)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (data) => {
-          this.reset();
-          this.loadInitialData();
-        },
-        error: (error) => {
-          console.log(error);
-          this.messageService.clear();
-          this.messageService.add({
-            key: "rename",
-            severity: 'error',
-            detail: this.translate.instant('locale.tags.error.rename'),
-            closable: false,
-            life: 5000
-          });
-        }
-      });
+  saving = false;
 
-    this.tags.length = 0;
-    this.newTag = null;
+  doRename(): void {
+    if (this.saving || !this.renameValid) return;
+    this.saveCategory('rename', this.tagService.rename(this.sourceTag.id, this.newTag));
   }
 
   doMerge(): void {
-    this.tagService.merge(this.sourceTag.id, this.targetTag.id)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (data) => {
-          this.reset();
-          this.loadInitialData();
-        },
-        error: (error) => {
-          console.log(error);
-          this.messageService.clear();
-          this.messageService.add({
-            key: "merge",
-            severity: 'error',
-            detail: this.translate.instant('locale.tags.error.merge'),
-            closable: false,
-            life: 5000
-          });
-        }
-      });
-
-    this.tags.length = 0;
-    this.targetTag = null;
+    if (this.saving || !this.mergeValid) return;
+    this.saveCategory('merge', this.tagService.merge(this.sourceTag.id, this.targetTag.id));
   }
 
   doImage(): void {
-    this.tagService.saveImage(this.sourceTag.id, this.background_image)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (data) => {
-          this.reset();
-          this.loadInitialData();
-        },
-        error: (error) => {
-          console.log(error);
-          this.messageService.clear();
-          this.messageService.add({
-            key: "image",
-            severity: 'error',
-            detail: this.translate.instant('locale.tags.error.image'),
-            closable: false,
-            life: 5000
-          });
-        }
-      });
+    if (this.saving || !this.imageValid) return;
+    this.saveCategory('image', this.tagService.saveImage(this.sourceTag.id, this.background_image));
+  }
 
-    this.tags.length = 0;
-    this.background_image = null;
+  private saveCategory(action: 'rename' | 'merge' | 'image', request: Observable<unknown>): void {
+    this.saving = true;
+    this.messageService.clear(action);
+    request.pipe(
+      takeUntil(this.destroy$),
+      finalize(() => {
+        this.saving = false;
+        this.cdr.markForCheck();
+      })
+    ).subscribe({
+      next: () => {
+        this[action] = false;
+        this.reset();
+        this.loadFeaturedTag();
+        this.loadInitialData();
+      },
+      error: () => this.messageService.add({
+        key: action,
+        severity: 'error',
+        detail: this.translate.instant('locale.tags.error.' + action),
+        closable: false
+      })
+    });
   }
 
   private reset(): void {
@@ -512,15 +505,8 @@ export class CategoriesComponent implements OnInit, OnDestroy, AfterViewInit {
     this.page = 0;
     this.tagsCache.clear();
 
-    this.selectedSort = sessionStorage.getItem('tags_order');
-    if (!this.selectedSort) {
-      this.sort = "name";
-      this.order = "asc";
-      this.selectedSort = this.sort + "," + this.order;
-    } else {
-      const index = this.selectedSort.indexOf(",");
-      this.sort = this.selectedSort.slice(0, index);
-      this.order = this.selectedSort.slice(index + 1);
-    }
+    const storedSort = sessionStorage.getItem('tags_order');
+    this.selectedSort = this.sorts.some(option => option.value === storedSort) ? storedSort : 'name,asc';
+    [this.sort, this.order] = this.selectedSort.split(',');
   }
 }

@@ -66,22 +66,21 @@
             </span>
           </div>
         </div>
-        <div id="inlineBooks" class="content-body p-grid inline" *ngIf="!expandBooks">
+        <div class="content-body p-grid inline" *ngIf="!expandBooks">
           <div class="p-sm-6 p-md-4 p-lg-2" *ngFor="let book of books">
-            <img [appLazyImage]="book.image"
-                 [lazySource]="book.coverUrl"
-                 [lazyPlaceholder]="'./assets/images/unknown.jpg'"
-                 (lazyLoaded)="book.image = $event"
-                 height="225"
-                 class="list-image"
-                 (click)="openBook(book)"
-                 style="cursor: pointer" />
+            <app-book-cover class="book-related-cover-scene"
+                            [title]="book.title"
+                            [author]="book.authors?.[0]"
+                            [image]="book.image"
+                            [lazySource]="book.coverUrl"
+                            (lazyLoaded)="book.image = $event"
+                            (click)="openBook(book)"></app-book-cover>
             <div>
               <span class="title">{{book.title}}</span>
             </div>
             <div>
               <span class="subtitle">
-                {{book.authors[0]}}</span>
+                {{book.authors?.[0]}}</span>
             </div>
             <div *ngIf="book.rating">
               <p-rating [ngModel]="book.rating" readonly="true" stars="5" [cancel]="false"
@@ -92,20 +91,19 @@
         </div>
         <div class="content-body p-grid" *ngIf="expandBooks">
           <div class="p-sm-6 p-md-4 p-lg-2" *ngFor="let book of books">
-            <img [appLazyImage]="book.image"
-                 [lazySource]="book.coverUrl"
-                 [lazyPlaceholder]="'./assets/images/unknown.jpg'"
-                 (lazyLoaded)="book.image = $event"
-                 height="225"
-                 class="list-image"
-                 (click)="openBook(book)"
-                 style="cursor: pointer;" />
+            <app-book-cover class="book-related-cover-scene"
+                            [title]="book.title"
+                            [author]="book.authors?.[0]"
+                            [image]="book.image"
+                            [lazySource]="book.coverUrl"
+                            (lazyLoaded)="book.image = $event"
+                            (click)="openBook(book)"></app-book-cover>
             <div>
               <span class="title">{{book.title}}</span>
             </div>
             <div>
               <span class="subtitle">
-                {{book.authors[0]}}
+                {{book.authors?.[0]}}
               </span>
             </div>
             <div *ngIf="book.rating">
@@ -115,6 +113,10 @@
             </div>
           </div>
         </div>
+        <button *ngIf="expandBooks && books.length < total" type="button" pButton
+                [disabled]="isLoadingBooks" (click)="getAll()">
+          {{'locale.books.detail.expand.more' | translate}}
+        </button>
 
       </div>
     </div>
@@ -180,22 +182,21 @@
             </span>
           </div>
         </div>
-        <div id="inlineBooks" class="content-body p-grid inline" *ngIf="!expandBooks">
+        <div class="content-body p-grid inline" *ngIf="!expandBooks">
           <div class="p-sm-6 p-md-4 p-lg-2" *ngFor="let book of books">
-            <img [appLazyImage]="book.image"
-                 [lazySource]="book.coverUrl"
-                 [lazyPlaceholder]="'./assets/images/unknown.jpg'"
-                 (lazyLoaded)="book.image = $event"
-                 height="225"
-                 class="list-image"
-                 (click)="openBook(book)"
-                 style="cursor: pointer" />
+            <app-book-cover class="book-related-cover-scene"
+                            [title]="book.title"
+                            [author]="book.authors?.[0]"
+                            [image]="book.image"
+                            [lazySource]="book.coverUrl"
+                            (lazyLoaded)="book.image = $event"
+                            (click)="openBook(book)"></app-book-cover>
             <div>
               <span class="title">{{book.title}}</span>
             </div>
             <div>
               <span class="subtitle">
-                {{book.authors[0]}}</span>
+                {{book.authors?.[0]}}</span>
             </div>
             <div *ngIf="book.rating">
               <p-rating [ngModel]="book.rating" readonly="true" stars="5" [cancel]="false"
@@ -206,20 +207,19 @@
         </div>
         <div class="content-body p-grid" *ngIf="expandBooks">
           <div class="p-sm-6 p-md-4 p-lg-2" *ngFor="let book of books">
-            <img [appLazyImage]="book.image"
-                 [lazySource]="book.coverUrl"
-                 [lazyPlaceholder]="'./assets/images/unknown.jpg'"
-                 (lazyLoaded)="book.image = $event"
-                 height="225"
-                 class="list-image"
-                 (click)="openBook(book)"
-                 style="cursor: pointer;" />
+            <app-book-cover class="book-related-cover-scene"
+                            [title]="book.title"
+                            [author]="book.authors?.[0]"
+                            [image]="book.image"
+                            [lazySource]="book.coverUrl"
+                            (lazyLoaded)="book.image = $event"
+                            (click)="openBook(book)"></app-book-cover>
             <div>
               <span class="title">{{book.title}}</span>
             </div>
             <div>
               <span class="subtitle">
-                {{book.authors[0]}}
+                {{book.authors?.[0]}}
               </span>
             </div>
             <div *ngIf="book.rating">
@@ -229,6 +229,10 @@
             </div>
           </div>
         </div>
+        <button *ngIf="expandBooks && books.length < total" type="button" pButton
+                [disabled]="isLoadingBooks" (click)="getAll()">
+          {{'locale.books.detail.expand.more' | translate}}
+        </button>
 
       </div>
     </div>

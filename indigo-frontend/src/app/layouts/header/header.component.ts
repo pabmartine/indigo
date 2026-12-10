@@ -1,4 +1,4 @@
-import { Component, EventEmitter, OnInit, OnDestroy, Output } from '@angular/core';
+import { Component, ElementRef, ViewChild, EventEmitter, HostListener, Input, OnInit, OnDestroy, Output } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService, TranslationChangeEvent } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api/menuitem';
@@ -20,11 +20,9 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
 
 
-  public showSideBar: boolean = false;
-  public showTopBar: boolean = false;
+  @Input() showSideBar = false;
 
   @Output() emitterSideBar = new EventEmitter<boolean>();
-  @Output() emitterTopBar = new EventEmitter<boolean>();
 
 
   items: MenuItem[];
@@ -179,30 +177,35 @@ export class HeaderComponent implements OnInit, OnDestroy {
   }
 
 
-  toggleSideBar(event: Event) {
-    this.showSideBar = !this.showSideBar;
-
-    if (this.showTopBar) {
-      this.showTopBar = false;
-      this.emitterTopBar.emit(this.showTopBar);
-    }
-
-    this.emitterSideBar.emit(this.showSideBar);
-    event.preventDefault();
+  get sectionLabel(): string {
+    const sections: Record<string, string> = {
+      recommendations: 'recommendations', books: 'books', authors: 'authors',
+      categories: 'tags', series: 'series', search: 'search',
+      notifications: 'notifications', settings: 'settings'
+    };
+    const section = this.router.url.split(/[/?#]/)[1];
+    if (section === 'profile') return 'locale.header.menu.profile';
+    return sections[section] ? 'locale.sidebar.menu.' + sections[section] : '';
   }
 
-  toggleTopBar(event: Event) {
-    this.showTopBar = !this.showTopBar;
-
-    if (this.showSideBar) {
-      this.showSideBar = false;
-      this.emitterSideBar.emit(this.showSideBar);
-    }
-
-    this.emitterTopBar.emit(this.showTopBar);
-    event.preventDefault();
+  get accountInitial(): string {
+    return this.authState.getCurrentUser()?.username?.charAt(0).toUpperCase() || 'I';
   }
 
+  @ViewChild('librarySearch') searchInput: ElementRef<HTMLInputElement>;
+
+  @HostListener('document:keydown', ['$event'])
+  focusSearch(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.searchInput.nativeElement.focus();
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  dismissNavigation(): void {
+    if (this.showSideBar) this.emitterSideBar.emit(false);
+  }
 
   logout() {
     this.authState.clearUser();

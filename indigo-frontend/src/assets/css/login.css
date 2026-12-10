@@ -189,7 +189,7 @@
 }
 
 /* Botón de login */
-.login button[type="button"] {
+.login button[type="submit"] {
   width: 100%;
   padding: 0.875rem 1.5rem;
   font-size: 1rem;
@@ -206,24 +206,24 @@
   overflow: hidden;
 }
 
-.login button[type="button"]:hover {
+.login button[type="submit"]:hover {
   background: linear-gradient(135deg, var(--primary-hover) 0%, var(--primary-active) 100%);
   border-color: var(--primary-hover);
   transform: translateY(-1px);
   box-shadow: 0 6px 20px rgba(105, 142, 191, 0.4);
 }
 
-.login button[type="button"]:active {
+.login button[type="submit"]:active {
   transform: translateY(0);
   box-shadow: 0 2px 8px rgba(105, 142, 191, 0.3);
 }
 
-.login button[type="button"]:focus {
+.login button[type="submit"]:focus {
   outline: none;
   box-shadow: 0 0 0 0.2rem rgba(105, 142, 191, 0.5);
 }
 
-.login button[type="button"]:disabled {
+.login button[type="submit"]:disabled {
   background: var(--border-light);
   border-color: var(--border-light);
   color: var(--text-secondary);
@@ -233,7 +233,7 @@
 }
 
 /* Efecto ripple en el botón */
-.login button[type="button"]::before {
+.login button[type="submit"]::before {
   content: '';
   position: absolute;
   top: 50%;
@@ -246,18 +246,18 @@
   transition: width 0.4s ease, height 0.4s ease;
 }
 
-.login button[type="button"]:active::before {
+.login button[type="submit"]:active::before {
   width: 300px;
   height: 300px;
 }
 
 /* Estados de carga */
-.login.loading button[type="button"] {
+.login.loading button[type="submit"] {
   position: relative;
   color: transparent;
 }
 
-.login.loading button[type="button"]::after {
+.login.loading button[type="submit"]::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -340,7 +340,7 @@
     min-width: 2.75rem;
   }
 
-  .login button[type="button"] {
+  .login button[type="submit"] {
     padding: 0.75rem 1.25rem;
     font-size: 0.95rem;
   }
@@ -374,7 +374,7 @@
     font-size: 1rem;
   }
 
-  .login button[type="button"] {
+  .login button[type="submit"] {
     padding: 0.625rem 1rem;
     font-size: 0.9rem;
   }
