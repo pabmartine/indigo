@@ -2,12 +2,14 @@ package com.martinia.indigo.file.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.martinia.indigo.book.domain.ports.repositories.BookRepository;
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import java.nio.file.*;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import lombok.extern.slf4j.Slf4j;
 
@@ -19,6 +21,7 @@ public class ImportRecoveryJournal {
     @Value("${book.library.path}") private String library;
     @Value("${book.library.uploads}") private String uploads;
     private final ObjectMapper mapper = new ObjectMapper();
+    private volatile boolean recoveryFinished;
     public record Entry(String bookId, float version, String source, String target, String backup) { }
 
     public void prepare(String id, float version, Path source, Path target, Path backup) throws IOException {
@@ -32,8 +35,22 @@ public class ImportRecoveryJournal {
     }
     public static Path marker(Path backup) { return Path.of(backup + ".json"); }
 
-    @PostConstruct
+    // Start the HTTP server first, then recover before the pending-import startup listener.
+    @EventListener(ApplicationReadyEvent.class)
+    @Order(0)
     public void recover() {
+        try {
+            scanLibrary();
+        } finally {
+            recoveryFinished = true;
+        }
+    }
+
+    public boolean isRecoveryFinished() {
+        return recoveryFinished;
+    }
+
+    private void scanLibrary() {
         Path root = Path.of(library).toAbsolutePath().normalize();
         if (root.getParent() == null || root.equals(Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize())
                 || root.equals(Path.of(System.getProperty("user.home")).toAbsolutePath().normalize())) {

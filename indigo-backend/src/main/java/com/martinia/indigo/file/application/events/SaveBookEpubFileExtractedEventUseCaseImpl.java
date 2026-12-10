@@ -177,6 +177,9 @@ public class SaveBookEpubFileExtractedEventUseCaseImpl implements SaveBookEpubFi
 	}
 
 	private void importExisting(BookMongoEntity book, BookOpf incoming, Path source, Path libraryRoot) {
+		if (recoveryJournal != null && !recoveryJournal.isRecoveryFinished()) {
+			throw new IllegalStateException("Import recovery is still running; incoming file retained");
+		}
 		Path directory = Path.of(book.getPath()).toAbsolutePath().normalize();
 		try { ImportPaths.libraryDirectory(directory, Path.of(uploadsPath), libraryRoot); }
 		catch (IOException exception) { throw new IllegalStateException("Invalid installed book directory", exception); }
