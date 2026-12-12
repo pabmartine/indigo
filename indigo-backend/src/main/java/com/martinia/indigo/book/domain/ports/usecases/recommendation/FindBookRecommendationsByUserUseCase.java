@@ -12,4 +12,5 @@ public interface FindBookRecommendationsByUserUseCase {
 
 	BookPageData getSummaryPage(String user, int page, int size, String sort, String order);
 
+	List<Book> getRankedSlice(String user, int page, int size, String order);
 }

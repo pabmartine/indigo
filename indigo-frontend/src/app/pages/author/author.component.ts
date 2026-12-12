@@ -1,3 +1,4 @@
+import { moreBooks } from 'src/app/domain/bookSummaryPage';
 import { CatalogViewport } from 'src/app/utils/catalog-viewport';
 import { normalizeBookLanguages } from 'src/app/utils/book-languages';
 import { Component, ViewChild, EventEmitter, ElementRef, HostListener, OnDestroy, Output, ChangeDetectorRef } from '@angular/core';
@@ -58,6 +59,7 @@ export class AuthorComponent implements OnDestroy {
   private overflowTimer?: ReturnType<typeof setTimeout>;
 
   total: number;
+  hasMoreBooks = false;
 
   constructor(
     private bookService: BookService,
@@ -230,7 +232,7 @@ export class AuthorComponent implements OnDestroy {
 
   checkOverflowBooks() {
     const rows = this.element.nativeElement.querySelectorAll<HTMLElement>('.inline');
-    this.showExpandBooks = this.expandBooks || this.books.length < this.total ||
+    this.showExpandBooks = this.expandBooks || this.hasMoreBooks ||
       Array.from(rows).some(row => row.clientWidth > 0 &&
         (row.scrollHeight > row.clientHeight || row.scrollWidth > row.clientWidth));
     this.cdr.markForCheck();
@@ -243,6 +245,7 @@ export class AuthorComponent implements OnDestroy {
 
   private doSearch() {
     this.total = 0;
+    this.hasMoreBooks = false;
     this.books = [];
     this.nextPage = 0;
     this.expandBooks = false;
@@ -256,7 +259,7 @@ export class AuthorComponent implements OnDestroy {
   }
 
   getAll(): void {
-    if (this.isLoadingBooks || (this.nextPage > 0 && this.books.length >= this.total)) return;
+    if (this.isLoadingBooks || (this.nextPage > 0 && !this.hasMoreBooks)) return;
 
     this.isLoadingBooks = true;
     this.booksLoadFailed = false;
@@ -264,9 +267,6 @@ export class AuthorComponent implements OnDestroy {
       .getAllSummaryPage(this.adv_search, this.nextPage, this.pageSize, "pubDate", "desc").subscribe({
       next: (response) => {
         this.isLoadingBooks = false;
-        this.total = response.total || 0;
-        this.title = this.translate.instant('locale.books.title_published') + "  (" + this.total + ")";
-
         const processedBooks = (response.items || []).map(book => ({
           ...book,
           image: undefined,
@@ -275,7 +275,10 @@ export class AuthorComponent implements OnDestroy {
 
         this.books = [...this.books, ...processedBooks];
         this.nextPage++;
-        if (processedBooks.length < this.pageSize) this.total = this.books.length;
+        this.hasMoreBooks = moreBooks(response, this.books.length, this.pageSize);
+        this.total = response.total ?? this.books.length;
+        const suffix = response.total == null && this.hasMoreBooks ? '+' : '';
+        this.title = this.translate.instant('locale.books.title_published') + "  (" + this.total + suffix + ")";
         this.bibliography?.refresh();
         this.cdr.detectChanges();
 

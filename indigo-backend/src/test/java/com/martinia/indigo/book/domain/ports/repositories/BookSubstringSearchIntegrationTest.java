@@ -16,6 +16,25 @@ import static org.junit.jupiter.api.Assertions.*;
 class BookSubstringSearchIntegrationTest extends BaseIndigoTest {
     @Autowired MongoTemplate mongo;
     @Autowired BookSearchIndex index;
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser
+    void sliceEndpointOmitsTotalAndReturnsNoExtraBook() throws Exception {
+        for (int i = 0; i < 4; i++) book("Title " + i, "Writer");
+        for (int page = 0; page < 2; page++) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .post("/api/book/all/advance/summary/page")
+                    .param("page", String.valueOf(page)).param("size", "2").param("slice", "true")
+                    .param("sort", "title").param("order", "asc")
+                    .contentType("application/json").content("{}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.hasMore").value(page == 0))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items.length()").value(2))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].title").value("Title " + page * 2))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.total").doesNotExist());
+        }
+    }
 
     private BookMongoEntity book(String title, String... authors) {
         return bookRepository.save(BookMongoEntity.builder().title(title).authors(List.of(authors))
@@ -34,6 +53,33 @@ class BookSubstringSearchIntegrationTest extends BaseIndigoTest {
         assertNull(summary.getImage());
         assertNull(summary.getComment());
         assertEquals(saved.getImage(), bookRepository.findByPathIn(List.of(saved.getPath())).getFirst().getImage());
+    }
+
+    @Test void slicesOverlapOnlyByTheLookaheadRowAndPreviewOmitsImages() {
+        for (int i = 0; i < 7; i++) {
+            var saved = book("Cervantes " + i, "Writer");
+            mongo.getCollection("books").updateOne(new Document("_id", new ObjectId(saved.getId())),
+                    new Document("$set", new Document("serie", new Document("name", "Test").append("index", i))
+                            .append("image", "large cover")));
+        }
+        var search = new Search();
+        search.setPath("Cervantes");
+        var first = bookRepository.findSummarySlice(search, 0, 3, "title", "asc");
+        var second = bookRepository.findSummarySlice(search, 1, 3, "title", "asc");
+        assertEquals(4, first.size());
+        assertEquals(first.getLast().getId(), second.getFirst().getId());
+        assertEquals(1, bookRepository.findSummarySlice(search, 2, 3, "title", "asc").size());
+        var preview = bookRepository.getSeriePreview("Test", List.of("es"));
+        assertEquals(5, preview.size());
+        assertEquals("Cervantes 4", preview.getLast().getTitle());
+        assertNull(preview.getFirst().getImage());
+        var series = new Search();
+        series.setSerie("Tes");
+        assertEquals(7, bookRepository.countBooks(series));
+        series.setExactSerie(true);
+        assertEquals(0, bookRepository.countBooks(series));
+        series.setSerie("Test");
+        assertEquals(7, bookRepository.countBooks(series));
     }
 
     private List<String> titles(Search search) {

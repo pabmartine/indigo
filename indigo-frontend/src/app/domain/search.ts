@@ -14,6 +14,7 @@ export class Search {
         public path?: string,
         public languages?: string[],
         public exactAuthor?: string,
+        public exactSerie?: boolean,
 
         ) {
     }

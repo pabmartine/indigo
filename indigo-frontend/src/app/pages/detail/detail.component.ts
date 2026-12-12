@@ -284,6 +284,7 @@ export class DetailComponent implements OnInit, OnDestroy {
     this.selected = null;
     this.adv_search = new Search();
     this.adv_search.serie = serie;
+    this.adv_search.exactSerie = true;
     this.doSearch();
   }
 

@@ -70,4 +70,10 @@ public interface CustomBookRepository {
 	void resetLastMetadataSyncForIncomplete();
 	void resetLastMetadataSyncForAll();
 	void clearCache();
+
+	List<BookMongoEntity> findSummarySlice(Search search, int page, int size, String sort, String order);
+
+	List<BookMongoEntity> getRankedSlice(String user, int page, int size, String order);
+
+	List<BookMongoEntity> getSeriePreview(String serie, List<String> languages);
 }

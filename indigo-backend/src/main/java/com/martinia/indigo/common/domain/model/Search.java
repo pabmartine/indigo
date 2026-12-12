@@ -25,6 +25,7 @@ public class Search implements Serializable {
 	private Integer min;
 	private Integer max;
 	private String serie;
+	private boolean exactSerie;
 	private List<String> selectedTags;
 	private String path;
 	private List<String> languages;

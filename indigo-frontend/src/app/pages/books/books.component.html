@@ -19,7 +19,7 @@
   </section>
 
   <section class="reading-stats" aria-label="Resumen de la biblioteca">
-    <div class="stat-item"><i class="stat-icon pi pi-book"></i><div><strong>{{ total | number }}</strong><span>{{ hasCatalogueFilter ? 'libros en esta selección' : 'libros en tu biblioteca' }}</span></div></div>
+    <div class="stat-item"><i class="stat-icon pi pi-book"></i><div><strong>{{ total | number }}{{ partialTotal ? "+" : "" }}</strong><span>{{ hasCatalogueFilter ? 'libros en esta selección' : 'libros en tu biblioteca' }}</span></div></div>
     <div class="stat-item"><i class="stat-icon pi pi-clock"></i><div><strong>{{ reading.minutesThisMonth }} min</strong><span>tiempo de lectura este mes</span></div></div>
     <div class="stat-item"><i class="stat-icon pi pi-star"></i><div title="Indigo no dispone de un historial anual de valoraciones personales"><strong aria-label="Sin datos">—</strong><span>libros valorados este año</span></div></div>
   </section>
@@ -57,7 +57,7 @@
   <!-- All Books Section -->
   <div>
     <div class="books-header">
-      <div><small class="library-genre">TU COLECCIÓN</small><h2 class="page-title">{{ catalogueFeature ? 'Explora tus libros' : title }} <small *ngIf="catalogueFeature">{{total | number}}</small></h2></div>
+      <div><small class="library-genre">TU COLECCIÓN</small><h2 class="page-title">{{ catalogueFeature ? 'Explora tus libros' : title }} <small *ngIf="catalogueFeature">{{ total | number }}{{ partialTotal ? "+" : "" }}</small></h2></div>
       <div class="view-controls">
         <p-dropdown [options]="sorts || []" [(ngModel)]="selectedSort" (onChange)="onChange($event)" class="sortBy" *ngIf="sorts && sorts.length > 0">
           <ng-template let-item pTemplate="selectedItem">

@@ -1,6 +1,7 @@
 package com.martinia.indigo.configuration.infrastructure.mongo;
 
 import com.martinia.indigo.book.infrastructure.mongo.entities.BookMongoEntity;
+import com.martinia.indigo.common.domain.model.Search;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.UpdateOneModel;
 import com.mongodb.client.model.WriteModel;
@@ -78,6 +79,36 @@ public class BookSearchIndex implements BeforeSaveCallback<Object>, ApplicationR
                 .map(gram -> prefix + gram).toList();
         return new Criteria().andOperator(Criteria.where("search.grams").all(tokens),
                 Criteria.where("search." + field).regex(Pattern.quote(text)));
+    }
+
+    // An equality probe projects only _id from the existing (search.grams, _id) index.
+    // Intersect complete postings only. A capped result must never exclude a possible match.
+    private Optional<Set<Object>> candidates(String prefix, String text) {
+        final int cap = 4096;
+        Set<Object> ids = null;
+        for (String token : grams(normalize(text.trim()), 3).stream().limit(8).toList()) {
+            var rows = mongo.getCollection("books").find(Filters.eq("search.grams", prefix + token))
+                    .hint(new Document("search.grams", 1).append("_id", 1))
+                    .projection(new Document("_id", 1)).limit(cap + 1).batchSize(cap + 1);
+            Set<Object> posting = rows.map(row -> row.get("_id")).into(new HashSet<>());
+            if (posting.size() > cap) continue;
+            if (ids == null) ids = posting;
+            else ids.retainAll(posting);
+            if (ids.size() <= 32) break;
+        }
+        return Optional.ofNullable(ids);
+    }
+
+    public Optional<Set<Object>> candidateIds(Search search) {
+        if (StringUtils.isNotBlank(search.getTitle())) return candidates("t:", search.getTitle());
+        if (StringUtils.isNotBlank(search.getAuthor())) return candidates("a:", search.getAuthor());
+        if (StringUtils.isBlank(search.getPath())) return Optional.empty();
+        var titles = candidates("t:", search.getPath());
+        if (titles.isEmpty()) return Optional.empty();
+        return candidates("a:", search.getPath()).map(authors -> {
+            authors.addAll(titles.get());
+            return authors;
+        });
     }
 
     @Override

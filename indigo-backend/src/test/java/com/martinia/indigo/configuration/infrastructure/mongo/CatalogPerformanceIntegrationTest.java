@@ -70,6 +70,12 @@ class CatalogPerformanceIntegrationTest {
 			}
 			template.getCollection("notifications").insertOne(new Document("user", "reader").append("type", "KINDLE")
 					.append("status", "NOT_SEND").append("kindle", new Document("book", "failed-source")));
+			assertThat(query.rankedSlice("reader", 0, 1, "desc")).extracting(BookMongoEntity::getId)
+					.containsExactly(a.toHexString(), b.toHexString());
+			assertThat(query.rankedSlice("reader", 1, 1, "desc")).extracting(BookMongoEntity::getId)
+					.containsExactly(b.toHexString());
+			assertThat(query.rankedSlice("reader", 0, 1, "asc")).extracting(BookMongoEntity::getId)
+					.containsExactly(b.toHexString(), a.toHexString());
 			var first = query.page("reader", 0, 1, "count", "desc", true);
 			assertThat(first.total()).isEqualTo(2);
 			assertThat(first.items()).extracting(BookMongoEntity::getId).containsExactly(a.toHexString());

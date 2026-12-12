@@ -16,4 +16,5 @@ public interface FindAllBooksUseCase {
 
 	BookPageData findAllPage(Search search, int page, int size, String sort, String order);
 
+	List<Book> findSummarySlice(Search search, int page, int size, String sort, String order);
 }

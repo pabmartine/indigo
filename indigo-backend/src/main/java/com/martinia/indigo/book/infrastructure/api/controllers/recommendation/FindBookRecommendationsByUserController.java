@@ -5,6 +5,7 @@ import org.springframework.security.core.Authentication;
 import com.martinia.indigo.book.infrastructure.api.mappers.BookSummaryDtoMapper;
 
 import com.martinia.indigo.book.infrastructure.api.model.BookSummaryPageDto;
+import com.martinia.indigo.book.infrastructure.api.model.BookSummarySliceDto;
 
 import com.martinia.indigo.book.infrastructure.api.model.BookDto;
 import com.martinia.indigo.book.infrastructure.api.mappers.BookDtoMapper;
@@ -78,4 +79,14 @@ public class FindBookRecommendationsByUserController {
 
 	}
 
+	@GetMapping(value = "/recommendations/user/summary/page", params = {"slice=true", "sort=count"})
+	public ResponseEntity<BookSummarySliceDto> getRankedSlice(@RequestParam String user,
+			@RequestParam int page, @RequestParam int size, @RequestParam String order, Authentication authentication) {
+		if (authentication == null || !user.equals(authentication.getName())) {
+			return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+		}
+		if (page < 0 || size < 1 || size > 200) return ResponseEntity.badRequest().build();
+		var rows = useCase.getRankedSlice(user, page, size, order);
+		return ResponseEntity.ok(BookSummarySliceDto.from(summaryMapper.domains2Dtos(rows), page, size));
+	}
 }

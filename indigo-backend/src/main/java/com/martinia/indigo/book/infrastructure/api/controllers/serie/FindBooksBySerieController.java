@@ -49,4 +49,8 @@ public class FindBooksBySerieController {
 
 	}
 
+	@GetMapping(value = "/serie", params = "preview=true")
+	public ResponseEntity<List<BookDto>> getPreview(@RequestParam String serie, @RequestParam List<String> languages) {
+		return ResponseEntity.ok(mapper.domains2Dtos(useCase.getSeriePreview(serie, languages)));
+	}
 }

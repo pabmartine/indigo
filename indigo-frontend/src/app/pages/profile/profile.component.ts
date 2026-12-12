@@ -275,7 +275,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
 
   searchBookByAuthor(author: string) {
     let search: Search = new Search();
-    search.author = author;
+    search.exactAuthor = author;
     this.router.navigate(["books"], { queryParams: { adv_search: JSON.stringify(search) } });
   }
 

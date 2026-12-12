@@ -236,7 +236,7 @@ export class SeriesComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private loadCovers(series: Serie[]): void {
     from(series).pipe(
-      mergeMap(serie => this.bookService.getSerie(serie.name, this.user.languageBooks).pipe(
+      mergeMap(serie => this.bookService.getSerie(serie.name, this.user.languageBooks, true).pipe(
         map(books => ({
           name: serie.name,
           covers: books
@@ -268,6 +268,7 @@ export class SeriesComponent implements OnInit, OnDestroy, AfterViewInit {
 
     const search: Search = new Search();
     search.serie = serie;
+    search.exactSerie = true;
     this.router.navigate(["books"], { queryParams: { adv_search: JSON.stringify(search) } });
   }
 

@@ -1,3 +1,4 @@
+import { moreBooks } from 'src/app/domain/bookSummaryPage';
 import { CurrentReadingService } from 'src/app/services/current-reading.service';
 import { normalizeBookLanguages } from 'src/app/utils/book-languages';
 import { Location } from "@angular/common"
@@ -72,6 +73,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   private page: number = 0
   size = 20
   private exhausted = false
+  partialTotal = false
   private sort: string = 'id'
   private order: string = 'desc'
 
@@ -202,6 +204,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     this.order = 'desc'
     this.selectedSort = 'id,desc'
     this.total = 0
+    this.partialTotal = false
     this.searched = false
     this.showDetail = false
     this.showAuthorDetail = false
@@ -384,7 +387,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   onScroll(): void {
-    if (!this.exhausted && this.total > 0 && this.books.length < this.total && this.page > 0 && !this.isScrolling) {
+    if (!this.exhausted && this.page > 0 && !this.isScrolling) {
       this.getAll()
     }
   }
@@ -401,26 +404,27 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private updateTitle(): void {
+    const count = this.total + (this.partialTotal ? '+' : '')
     let searchContext = ""
     try {
       if (this.isGlobalSearch(this.adv_search)) {
         searchContext = this.adv_search?.path || ''
-        this.title = this.translate.instant('locale.books.search_results') + searchContext + ' (' + this.total + ')'
+        this.title = this.translate.instant('locale.books.search_results') + searchContext + ' (' + count + ')'
       } else if (this.isAuthorSearch(this.adv_search)) {
-        searchContext = this.authorInfo ? this.authorInfo.name : (this.adv_search?.author || '')
-        this.title = `Books by ${searchContext} (${this.total})`
+        searchContext = this.authorInfo ? this.authorInfo.name : (this.adv_search?.exactAuthor || this.adv_search?.author || '')
+        this.title = `Books by ${searchContext} (${count})`
       } else if (this.isTagSearch(this.adv_search)) {
         searchContext = this.adv_search?.selectedTags?.join(", ") || ''
-        this.title = `Books in ${searchContext} (${this.total})`
+        this.title = `Books in ${searchContext} (${count})`
       } else if (this.isSerieSearch(this.adv_search)) {
         searchContext = this.adv_search?.serie || ''
-        this.title = `Books in series ${searchContext} (${this.total})`
+        this.title = `Books in series ${searchContext} (${count})`
       } else {
-        this.title = this.translate.instant('locale.books.title') + ' (' + this.total + ')'
+        this.title = this.translate.instant('locale.books.title') + ' (' + count + ')'
       }
     } catch (error) {
       console.error('Error updating title:', error)
-      this.title = this.translate.instant('locale.books.title') + ' (' + this.total + ')'
+      this.title = this.translate.instant('locale.books.title') + ' (' + count + ')'
     }
     this.cdr.detectChanges()
   }
@@ -439,15 +443,15 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
     this.isScrolling = true
     this.bookService
-      .getAllSummaryPage(this.adv_search, this.page, this.size, this.sort, this.order, this.total)
+      .getAllSummaryPage(this.adv_search, this.page, this.size, this.sort, this.order)
       .pipe(takeUntil(this.searchChanged$), takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
-          this.total = response.total || 0
-          this.updateTitle()
-
           const data = response.items || []
-          this.exhausted = data.length < this.size || (this.page + 1) * this.size >= this.total
+          const loaded = this.books.length + data.length
+          this.exhausted = !moreBooks(response, loaded, this.size)
+          this.total = response.total ?? loaded
+          this.partialTotal = response.total == null && !this.exhausted
           const booksWithTempData: BookWithTempImage[] = data.map((book) => {
             const processedBook: BookWithTempImage = { ...book }
             const coverUrl = this.bookService.buildCoverImageUrl(book.id)
@@ -469,7 +473,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
           this.books = [...this.books, ...booksWithTempData]
           this.page++
-          this.cdr.detectChanges()
+          this.updateTitle()
           this.restoreScrollPosition()
 
           this.isScrolling = false
@@ -662,7 +666,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   private hasSpecificSearchCriteria(search: Search | null): boolean {
     if (!search) return false
     return !!(
-      (search.author && search.author.length > 0) ||
+      !!search.exactAuthor || (search.author && search.author.length > 0) ||
       (search.path && search.path.length > 0) ||
       (search.selectedTags && search.selectedTags.length > 0) ||
       (search.serie && search.serie.length > 0) ||
@@ -729,6 +733,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     this.searchChanged$.next()
     this.isScrolling = false
     this.total = 0
+    this.partialTotal = false
     this.page = 0
     this.exhausted = false
 
@@ -767,7 +772,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
       !this.hasValue(search.min) &&
       !this.hasValue(search.max) &&
       !this.hasArrayValue(search.selectedTags) &&
-      !this.hasValue(search.author) &&
+      !this.hasValue(search.exactAuthor || search.author) &&
       !this.hasValue(search.serie)
     )
   }
@@ -775,8 +780,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   public isAuthorSearch(search: Search | null): boolean {
     return (
       !!search &&
-      !!search.author &&
-      search.author.length > 0 &&
+      !!(search.exactAuthor || search.author) &&
       !this.hasValue(search.title) &&
       !this.hasValue(search.ini) &&
       !this.hasValue(search.end) &&
@@ -797,7 +801,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
       !this.hasValue(search.end) &&
       !this.hasValue(search.min) &&
       !this.hasValue(search.max) &&
-      !this.hasValue(search.author) &&
+      !this.hasValue(search.exactAuthor || search.author) &&
       !this.hasValue(search.serie) &&
       !this.hasValue(search.path)
     )
@@ -814,7 +818,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
       !this.hasValue(search.min) &&
       !this.hasValue(search.max) &&
       !this.hasArrayValue(search.selectedTags) &&
-      !this.hasValue(search.author) &&
+      !this.hasValue(search.exactAuthor || search.author) &&
       !this.hasValue(search.path)
     )
   }

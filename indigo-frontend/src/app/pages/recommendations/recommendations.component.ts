@@ -1,3 +1,4 @@
+import { moreBooks } from 'src/app/domain/bookSummaryPage';
 import { CatalogViewport } from 'src/app/utils/catalog-viewport';
 import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
@@ -174,10 +175,11 @@ export class RecommendationsComponent implements OnInit, OnDestroy, AfterViewIni
             originalImage: this.bookService.buildCoverImageUrl(book.id),
             rating: book.rating ? Math.round(book.rating) : book.rating
           })));
-          this.total = response.total;
-          this.title = this.translate.instant('locale.books.recommendations.title2') + " (" + this.total + ")";
           this.page++;
-          this.hasMore = items.length === this.size && this.page * this.size < this.total;
+          this.hasMore = moreBooks(response, this.page * this.size, this.size);
+          this.total = response.total ?? this.books.length;
+          const suffix = response.total == null && this.hasMore ? '+' : '';
+          this.title = this.translate.instant('locale.books.recommendations.title2') + " (" + this.total + suffix + ")";
           this.isLoading = false;
           this.cdr.detectChanges();
           this.restoreScrollPosition();
@@ -255,7 +257,7 @@ export class RecommendationsComponent implements OnInit, OnDestroy, AfterViewIni
 
   getBooksByAuthor(author: string): void {
     const search: Search = new Search();
-    search.author = author;
+    search.exactAuthor = author;
     this.router.navigate(["books"], {
       queryParams: {
         adv_search: JSON.stringify(search),

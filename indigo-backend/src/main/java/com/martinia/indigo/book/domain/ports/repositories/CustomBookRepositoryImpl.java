@@ -149,12 +149,23 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 
 	@Override
 	public List<BookMongoEntity> findSummary(Search search, int page, int size, String sort, String order) {
+		return summaryRows(search, page, size, sort, order, false);
+	}
+
+	@Override
+	public List<BookMongoEntity> findSummarySlice(Search search, int page, int size, String sort, String order) {
+		return summaryRows(search, page, size, sort, order, true);
+	}
+
+	private List<BookMongoEntity> summaryRows(Search search, int page, int size, String sort, String order, boolean lookahead) {
 		Sort sorting = Sort.by(resolveDirection(order), resolveSortField(sort));
 		// Adjacent pages need a unique tie breaker, including ratings and publication dates.
 		if (!"_id".equals(resolveSortField(sort))) {
 			sorting = sorting.and(Sort.by(resolveDirection(order), "_id"));
 		}
 		Query query = buildSearchQuery(search).with(PageRequest.of(page, size, sorting));
+		// Keep the offset at page * size. Changing the Pageable size would skip a row per page.
+		if (lookahead) query.limit(size + 1);
 		query.fields().include("_id").include("title").include("path").include("serie")
 				.include("pubDate").include("pages").include("rating").include("authors")
 				.include("tags").include("languages");
@@ -418,7 +429,8 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 			}
 
 			if (StringUtils.isNotBlank(search.getSerie())) {
-				criterias.add(Criteria.where("serie.name").regex(Pattern.quote(search.getSerie()), "i"));
+				criterias.add(search.isExactSerie() ? Criteria.where("serie.name").is(search.getSerie())
+						: Criteria.where("serie.name").regex(Pattern.quote(search.getSerie()), "i"));
 			}
 		}
 
@@ -432,8 +444,14 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 		}
 
 		if (substringSearch) {
-			// Avoid choosing an _id sort scan through the entire catalog for a rare substring.
-			query.withHint(BookSearchIndex.INDEX);
+			// Keep the full exact predicate above to verify order, repeated grams and author boundaries.
+			Optional<Set<Object>> candidates = searchIndex == null ? Optional.empty() : searchIndex.candidateIds(search);
+			if (candidates.isPresent()) {
+				query.addCriteria(Criteria.where("_id").in(candidates.get()));
+				query.withHint("_id_");
+			} else {
+				query.withHint(BookSearchIndex.INDEX);
+			}
 		}
 		return query;
 	}
@@ -458,6 +476,17 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 
 	@Override
 	public List<BookMongoEntity> getSerie(String serie, List<String> languages) {
+		return mongoTemplate.find(serieQuery(serie, languages), BookMongoEntity.class);
+	}
+
+	@Override
+	public List<BookMongoEntity> getSeriePreview(String serie, List<String> languages) {
+		Query query = serieQuery(serie, languages).with(Sort.by("serie.index", "_id")).limit(5);
+		query.fields().include("_id").include("title").include("serie");
+		return mongoTemplate.find(query, BookMongoEntity.class);
+	}
+
+	private Query serieQuery(String serie, List<String> languages) {
 		Query query = new Query();
 
 		List<Criteria> criterias = new ArrayList<>();
@@ -469,7 +498,7 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 		}
 		query.addCriteria(new Criteria().andOperator(criterias.toArray(new Criteria[criterias.size()])));
 
-		return mongoTemplate.find(query, BookMongoEntity.class);
+		return query;
 	}
 
 	@Override
@@ -584,4 +613,8 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 		seriesCache.clear();
 	}
 
+	@Override
+	public List<BookMongoEntity> getRankedSlice(String user, int page, int size, String order) {
+		return userRecommendationQuery.rankedSlice(user, page, size, order);
+	}
 }

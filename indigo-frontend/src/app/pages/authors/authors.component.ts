@@ -301,7 +301,7 @@ export class AuthorsComponent implements OnInit, OnDestroy, AfterViewInit {
     this.reset();
 
     const search: Search = new Search();
-    search.author = author.name;
+    search.exactAuthor = author.name;
     this.router.navigate(["books"], {
       queryParams: {
         adv_search: JSON.stringify(search),

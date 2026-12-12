@@ -38,6 +38,16 @@ class CustomBookRepositoryImplTest {
 	}
 
 	@Test
+	void sliceUsesOriginalOffsetAndDoesNotCount() {
+		customBookRepository.findSummarySlice(new Search(), 3, 20, "id", "desc");
+		var captured = org.mockito.ArgumentCaptor.forClass(Query.class);
+		verify(mongoTemplate).find(captured.capture(), org.mockito.ArgumentMatchers.eq(BookMongoEntity.class));
+		assertEquals(60, captured.getValue().getSkip());
+		assertEquals(21, captured.getValue().getLimit());
+		org.mockito.Mockito.verifyNoMoreInteractions(mongoTemplate);
+	}
+
+	@Test
 	void unfilteredCountUsesIdIndex() {
 		when(mongoTemplate.count(org.mockito.ArgumentMatchers.any(Query.class), org.mockito.ArgumentMatchers.eq(BookMongoEntity.class))).thenReturn(90_826L);
 		assertEquals(90_826L, customBookRepository.countBooks(new Search()));

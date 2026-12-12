@@ -81,7 +81,23 @@ public class UserRecommendationQuery {
 		return result == null ? 0 : ((Number) result.get("value")).longValue();
 	}
 
+	// Vote counts depend only on source books. Rank the small id/count pairs before the join
+	// so MongoDB can stop looking up candidates as soon as enough eligible books survive.
+	public List<BookMongoEntity> rankedSlice(String username, int page, int size, String order) {
+		Document rank = new Document("count", "asc".equalsIgnoreCase(order) ? 1 : -1).append("_id", 1);
+		List<Document> pipeline = selection(username, true, rank);
+		if (pipeline.isEmpty()) return List.of();
+		pipeline.add(new Document("$skip", (long) page * size));
+		pipeline.add(new Document("$limit", size + 1));
+		return mongoTemplate.getCollection("books").aggregate(pipeline).allowDiskUse(true)
+				.map(row -> mongoTemplate.getConverter().read(BookMongoEntity.class, row)).into(new ArrayList<>());
+	}
+
 	private List<Document> selection(String username, boolean summary) {
+		return selection(username, summary, null);
+	}
+
+	private List<Document> selection(String username, boolean summary, Document rank) {
 		if (username == null || username.isBlank()) {
 			return new ArrayList<>();
 		}
@@ -113,12 +129,14 @@ public class UserRecommendationQuery {
 		if (summary) {
 			projection.append("book.authors", 1).append("book.serie", 1).append("book.tags", 1).append("book.languages", 1);
 		}
-		return new ArrayList<>(List.of(
+		List<Document> stages = new ArrayList<>(List.of(
 				new Document("$match", new Document("path", new Document("$in", paths))),
 				new Document("$project", new Document("recommendations", new Document("$setUnion", List.of(targets, List.of())))),
 				new Document("$unwind", "$recommendations"),
 				new Document("$match", new Document("recommendations", new Document("$ne", null))),
-				new Document("$group", new Document("_id", "$recommendations").append("count", new Document("$sum", 1))),
+				new Document("$group", new Document("_id", "$recommendations").append("count", new Document("$sum", 1)))));
+		if (rank != null) stages.add(new Document("$sort", rank));
+		stages.addAll(List.of(
 				new Document("$lookup", new Document("from", "books").append("localField", "_id")
 						.append("foreignField", "_id").append("as", "book")),
 				new Document("$unwind", "$book"),
@@ -126,6 +144,7 @@ public class UserRecommendationQuery {
 				new Document("$project", projection),
 				bookWithCount()
 		));
+		return stages;
 	}
 
 	private Document bookWithCount() {

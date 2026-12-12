@@ -43,4 +43,8 @@ public class FindAllBooksUseCaseImpl implements FindAllBooksUseCase {
 		return bookRepository.findAllPage(search, page, size, sort, order);
 	}
 
+	@Override
+	public List<Book> findSummarySlice(Search search, int page, int size, String sort, String order) {
+		return bookMongoMapper.entities2Domains(bookRepository.findSummarySlice(search, page, size, sort, order));
+	}
 }

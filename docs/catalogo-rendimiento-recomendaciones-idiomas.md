@@ -156,3 +156,34 @@ en el navegador con los registros de resumen de libros, autores y categorías
 (`queryMs`, `countMs`, `mappingMs`) y recomendaciones (`preparationMs`,
 `aggregateMs`). Comparar la misma página, usuario, filtros e idioma, separando
 la primera petición de las siguientes y las peticiones de portadas.
+
+## Scroll sin recuento en Libros y Para ti
+
+El frontal solicita `slice=true` en `POST /api/book/all/advance/summary/page`
+y en `GET /api/book/recommendations/user/summary/page`. Con esta opción,
+Libros y las recomendaciones ordenadas por votos (`sort=count`) devuelven
+`items`, `page`, `size` y `hasMore`. El servidor consulta una fila adicional
+manteniendo el desplazamiento en `page * size`. El cliente indica con «+»
+que la cifra corresponde a los libros cargados y quedan más resultados.
+Sin la opción, o al ordenar recomendaciones por campos del libro, se conserva
+la respuesta con `total`. El frontal acepta las dos respuestas.
+
+Para las búsquedas de texto se intersectan conjuntos de identificadores
+obtenidos del índice `book_substring_idx` antes de comprobar el texto real.
+Se consultan hasta ocho fragmentos por campo y se descartan los conjuntos de
+más de 4.096 identificadores. Si no queda un conjunto completo, se utiliza la
+consulta indexada ordinaria. Una consulta muy común puede requerir más trabajo
+que antes por estas lecturas adicionales. Conviene comparar búsquedas comunes
+y selectivas con datos reales.
+
+La cuadrícula de Series solicita `preview=true` a `GET /api/book/serie`
+para obtener hasta cinco libros sin imágenes. Al abrir una serie desde la
+cuadrícula se envía `exactSerie=true` junto a `serie`. La búsqueda avanzada
+conserva su filtro parcial. Los enlaces de autores utilizan `exactAuthor`.
+
+Para comprobar el despliegue, actualizar primero el backend y después el
+frontal. Verificar en la pestaña Red que la primera página de Libros incluye
+`hasMore`, que no se solicita un recuento adicional y que una última página
+completa con `hasMore=false` detiene el scroll. Medir por separado la apertura
+inicial y las repeticiones con el mismo usuario, idiomas, orden y tamaño de
+página. El cambio no necesita migrar documentos ni reconstruir índices.

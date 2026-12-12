@@ -45,4 +45,8 @@ public class FindBookRecommendationsByUserUseCaseImpl implements FindBookRecomme
 		return bookRepository.getRecommendationSummaryPage(user, page, size, sort, order);
 	}
 
+	@Override
+	public List<Book> getRankedSlice(String user, int page, int size, String order) {
+		return bookMongoMapper.entities2Domains(bookRepository.getRankedSlice(user, page, size, order));
+	}
 }

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, of, switchMap } from 'rxjs';
+import { Observable } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { Book } from '../domain/book';
 import { BookSummaryPage } from '../domain/bookSummaryPage';
@@ -43,17 +43,10 @@ export class BookService {
   public getAllSummaryPage(adv_search: Search, page: number,
     size: number,
     sort: string,
-    order: string, knownTotal = 0): Observable<BookSummaryPage> {
-    // Reuse a total only for interior pages of the same search.
-    if (page > 0 && (page + 1) * size < knownTotal) {
-      return this.getAllSummary(adv_search, page, size, sort, order).pipe(
-        switchMap((items: Book[]) => items.length === size
-          ? of({ items, page, size, total: knownTotal })
-          : this.getAllSummaryPage(adv_search, page, size, sort, order))
-      );
-    }
-    let url = this.endpoint + "/all/advance/summary/page?" + "page=" + page + "&size=" + size + "&sort=" + sort + "&order=" + order;
-    return this.http.post<BookSummaryPage>(url, adv_search);
+    order: string): Observable<BookSummaryPage> {
+    return this.http.post<BookSummaryPage>(this.endpoint + "/all/advance/summary/page", adv_search, {
+      params: { page, size, sort, order, slice: true }
+    });
   }
 
   getEpub(path: string): Observable<Blob> {
@@ -66,8 +59,8 @@ export class BookService {
     });
   }
 
-  getSerie(serie: string, languages: string[]): Observable<Book[]> {
-    return this.http.get<Book[]>(this.endpoint + "/serie", { params: { serie, languages: languages.join(",") } });
+  getSerie(serie: string, languages: string[], preview = false): Observable<Book[]> {
+    return this.http.get<Book[]>(this.endpoint + "/serie", { params: { serie, preview, languages: languages.join(",") } });
   }
 
   getSimilar(similar: string[], languages: string[]): Observable<any> {
@@ -84,7 +77,7 @@ export class BookService {
 
   getRecommendationSummaryPage(user: string, page: number, size: number, sort: string, order: string): Observable<BookSummaryPage> {
     return this.http.get<BookSummaryPage>(this.endpoint + "/recommendations/user/summary/page", {
-      params: { user, page: String(page), size: String(size), sort, order }
+      params: { user, page: String(page), size: String(size), sort, order, slice: true }
     });
   }
 

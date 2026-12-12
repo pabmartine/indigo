@@ -25,4 +25,8 @@ public class FindBooksBySerieUseCaseImpl implements FindBooksBySerieUseCase {
 		return bookMongoMapper.entities2Domains(bookRepository.getSerie(serie, languages));
 	}
 
+	@Override
+	public List<Book> getSeriePreview(String serie, List<String> languages) {
+		return bookMongoMapper.entities2Domains(bookRepository.getSeriePreview(serie, languages));
+	}
 }

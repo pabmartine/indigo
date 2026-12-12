@@ -3,6 +3,7 @@ package com.martinia.indigo.book.infrastructure.api.controllers;
 import com.martinia.indigo.book.infrastructure.api.model.BookDto;
 import com.martinia.indigo.book.domain.model.BookPageData;
 import com.martinia.indigo.book.infrastructure.api.model.BookSummaryPageDto;
+import com.martinia.indigo.book.infrastructure.api.model.BookSummarySliceDto;
 import com.martinia.indigo.book.infrastructure.api.model.BookSummaryDto;
 import com.martinia.indigo.book.infrastructure.api.mappers.BookDtoMapper;
 import com.martinia.indigo.book.infrastructure.api.mappers.BookSummaryDtoMapper;
@@ -104,4 +105,12 @@ public class FindAllBooksController {
 		return new ResponseEntity<>(new BookSummaryPageDto(booksDto, booksPage.total(), page, size), HttpStatus.OK);
 	}
 
+	@PostMapping(value = "/all/advance/summary/page", params = "slice=true", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<BookSummarySliceDto> getBooksSlice(
+			@org.springframework.web.bind.annotation.RequestBody(required = false) Search search,
+			@RequestParam int page, @RequestParam int size, @RequestParam String sort, @RequestParam String order) {
+		if (page < 0 || size < 1 || size > 200) return ResponseEntity.badRequest().build();
+		var rows = useCase.findSummarySlice(search, page, size, sort, order);
+		return ResponseEntity.ok(BookSummarySliceDto.from(summaryMapper.domains2Dtos(rows), page, size));
+	}
 }

@@ -8,4 +8,5 @@ public interface FindBooksBySerieUseCase {
 
 	List<Book> getSerie(String serie, List<String> languages);
 
+	List<Book> getSeriePreview(String serie, List<String> languages);
 }
