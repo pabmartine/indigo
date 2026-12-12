@@ -11,6 +11,9 @@ import java.util.Optional;
 @Repository
 public interface TagRepository extends MongoRepository<TagMongoEntity, String>, CustomTagRepository {
 
+	@org.springframework.data.mongodb.repository.ExistsQuery("{}")
+	boolean hasCategories();
+
 	@Query("{ 'name' : ?0 }")
 	List<TagMongoEntity> findByName(String tag);
 

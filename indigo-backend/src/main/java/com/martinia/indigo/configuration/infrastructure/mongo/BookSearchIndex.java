@@ -105,8 +105,9 @@ public class BookSearchIndex implements BeforeSaveCallback<Object>, ApplicationR
         var collection = mongo.getCollection("books");
         while (true) {
             var batch = collection.find(Filters.ne("search.version", VERSION))
+                    .hint(new Document("search.version", 1).append("_id", 1))
                     .projection(new Document("title", 1).append("authors", 1))
-                    .sort(new Document("_id", 1)).limit(500).into(new ArrayList<>());
+                    .limit(500).into(new ArrayList<>());
             if (batch.isEmpty()) break;
             List<WriteModel<Document>> writes = new ArrayList<>();
             for (Document book : batch) {

@@ -41,8 +41,23 @@ describe('Book search requests', () => {
     expect(component.books.map((book: any) => book.id)).toEqual(['new-sort']);
   });
 
-  it('appends pages in the mobile grid and stops at the total', () => {
-    component.isMobileGrid = true;
+  it('preserves the next page when switching views and stops on a short response', () => {
+    component.size = 2;
+    component.getAll();
+    requests[0].next({ items: [{ id: 'a' }, { id: 'b' }], total: 99 });
+    component.setView(true);
+    component.onVirtualScrollIndexChange(1);
+    component.setView(false);
+    component.onScroll();
+    expect(page.calls.allArgs().map(args => args[1])).toEqual([0, 1]);
+    requests[1].next({ items: [{ id: 'c' }], total: 99 });
+    component.onScroll();
+    expect(component.books.map((book: any) => book.id)).toEqual(['a', 'b', 'c']);
+    expect(page).toHaveBeenCalledTimes(2);
+  });
+
+  it('appends pages in the grid and stops at the total', () => {
+    component.size = 1;
     component.getAll();
     requests[0].next({ items: [{ id: 'first' }], total: 2 });
     component.onScroll();

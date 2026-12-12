@@ -22,6 +22,20 @@ class BookSubstringSearchIntegrationTest extends BaseIndigoTest {
                 .path("/unrelated-folder/" + UUID.randomUUID()).languages(List.of("es")).pages(123).tags(List.of("Novela")).build());
     }
 
+    @Test void favoriteProjectionExcludesHeavyFields() {
+        var saved = book("Favorite", "Writer");
+        saved.setImage("x".repeat(65536));
+        saved.setComment("Long description");
+        bookRepository.save(saved);
+        var summary = bookRepository.findSummariesByPathIn(List.of(saved.getPath())).getFirst();
+        assertEquals(saved.getId(), summary.getId());
+        assertEquals(saved.getTitle(), summary.getTitle());
+        assertEquals(saved.getPath(), summary.getPath());
+        assertNull(summary.getImage());
+        assertNull(summary.getComment());
+        assertEquals(saved.getImage(), bookRepository.findByPathIn(List.of(saved.getPath())).getFirst().getImage());
+    }
+
     private List<String> titles(Search search) {
         return bookRepository.findSummaryPage(search, 0, 20, "id", "desc").items().stream().map(b -> b.getTitle()).toList();
     }

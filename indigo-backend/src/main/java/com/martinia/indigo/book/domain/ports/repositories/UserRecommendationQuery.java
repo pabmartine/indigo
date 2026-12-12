@@ -90,8 +90,9 @@ public class UserRecommendationQuery {
 			return new ArrayList<>();
 		}
 		// Failed sends do not express a completed reading choice. Keep legacy records without a status.
+		// A string range excludes missing/null paths without fetching each notification to check $ne:null.
 		Query history = Query.query(Criteria.where("user").is(username).and("type").is("KINDLE")
-				.and("status").ne("NOT_SEND").and("kindle.book").ne(null));
+				.and("status").ne("NOT_SEND").and("kindle.book").gte(""));
 		List<String> paths = mongoTemplate.findDistinct(history, "kindle.book", NotificationMongoEntity.class, String.class);
 		if (paths.isEmpty()) {
 			return new ArrayList<>();

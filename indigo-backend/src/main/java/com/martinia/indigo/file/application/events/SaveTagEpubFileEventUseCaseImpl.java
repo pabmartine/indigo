@@ -46,6 +46,8 @@ public class SaveTagEpubFileEventUseCaseImpl implements SaveTagEpubFileEventUseC
 	private String libraryPath;
 	@Value("${book.library.reconcile-categories-on-startup:false}")
 	private boolean reconcileCategoriesOnStartup;
+	@Value("${book.library.rebuild-categories-on-startup:false}")
+	private boolean rebuildCategoriesOnStartup;
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
 	private com.martinia.indigo.file.application.PendingImportService pendingImports;
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -75,6 +77,8 @@ public class SaveTagEpubFileEventUseCaseImpl implements SaveTagEpubFileEventUseC
 
 	@EventListener(ApplicationReadyEvent.class)
 	public synchronized void rebuildOnStartup() {
+		// Imports maintain the catalog. Only bootstrap a missing catalog or run requested repairs.
+		if (!reconcileCategoriesOnStartup && !rebuildCategoriesOnStartup && tagRepository.hasCategories()) return;
 		if (reconcileCategoriesOnStartup) reconcileBookMetadata();
 		rebuildCatalog();
 	}

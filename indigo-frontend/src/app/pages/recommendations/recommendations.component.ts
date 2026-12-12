@@ -1,3 +1,4 @@
+import { CatalogViewport } from 'src/app/utils/catalog-viewport';
 import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -54,7 +55,7 @@ export class RecommendationsComponent implements OnInit, OnDestroy, AfterViewIni
   // Cache para optimizar rendimiento
   private resetPages$ = new Subject<void>();
   private hasMore = true;
-  private scrollObserver?: IntersectionObserver;
+  private viewport?: CatalogViewport;
 
   private user: User;
 
@@ -91,14 +92,14 @@ export class RecommendationsComponent implements OnInit, OnDestroy, AfterViewIni
     this.destroy$.next();
     this.destroy$.complete();
     this.resetPages$.complete();
-    this.scrollObserver?.disconnect();
+    this.viewport?.destroy();
   }
 
   private initializeScreenSize(): void {
     // Define el número de elementos según el ancho de pantalla
-    if (window.screen.width < 640) {
+    if (window.innerWidth < 640) {
       this.size = 10;
-    } else if (window.screen.width < 1024) {
+    } else if (window.innerWidth < 1024) {
       this.size = 20;
     } else {
       this.size = 20;
@@ -140,19 +141,9 @@ export class RecommendationsComponent implements OnInit, OnDestroy, AfterViewIni
       return;
     }
 
-    this.ngZone.runOutsideAngular(() => {
-      this.scrollObserver?.disconnect();
-      this.scrollObserver = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) {
-            this.ngZone.run(() => this.onScroll());
-          }
-        },
-        { rootMargin: '400px 0px' }
-      );
-
-      this.scrollObserver.observe(this.scrollSentinel.nativeElement);
-    });
+    const sentinel = this.scrollSentinel.nativeElement;
+    this.viewport = new CatalogViewport(sentinel.parentElement!, sentinel, () => this.ngZone.run(() => this.onScroll()));
+    this.ngZone.runOutsideAngular(() => this.viewport!.start());
   }
 
   onChange(event): void {
@@ -190,6 +181,7 @@ export class RecommendationsComponent implements OnInit, OnDestroy, AfterViewIni
           this.isLoading = false;
           this.cdr.detectChanges();
           this.restoreScrollPosition();
+          if (this.hasMore) this.viewport?.refresh();
         },
         error: () => {
           this.isLoading = false;

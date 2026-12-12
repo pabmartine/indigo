@@ -9,7 +9,6 @@ import com.martinia.indigo.common.domain.model.Search;
 import com.martinia.indigo.common.util.LanguageCodeUtils;
 import com.martinia.indigo.serie.domain.model.SeriePageData;
 import com.mongodb.MongoClientSettings;
-import com.mongodb.client.AggregateIterable;
 import com.mongodb.client.FindIterable;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
@@ -37,7 +36,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -48,8 +46,6 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 @Repository
 @Slf4j
@@ -95,27 +91,16 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 	}
 
 	private static final long SERIES_CACHE_TTL_MS = 10 * 60 * 1000L;
-	private final ConcurrentMap<String, CachedSeriesPage> seriesPageCache = new ConcurrentHashMap<>();
-	private final ConcurrentMap<String, CachedNumSeries> numSeriesCache = new ConcurrentHashMap<>();
-	private final ConcurrentMap<String, CachedNumBooksBySerie> numBooksBySerieCache = new ConcurrentHashMap<>();
-
-	private record CachedSeriesPage(SeriePageData data, long timestamp) {
-		boolean isExpired() {
-			return System.currentTimeMillis() - timestamp > SERIES_CACHE_TTL_MS;
-		}
-	}
-
-	private record CachedNumSeries(long count, long timestamp) {
-		boolean isExpired() {
-			return System.currentTimeMillis() - timestamp > SERIES_CACHE_TTL_MS;
-		}
-	}
-
-	private record CachedNumBooksBySerie(Map<String, Long> map, long timestamp) {
-		boolean isExpired() {
-			return System.currentTimeMillis() - timestamp > SERIES_CACHE_TTL_MS;
-		}
-	}
+	// One aggregation feeds adjacent pages. Bound retained windows even with arbitrary filters.
+	private record SeriesWindow(List<String> languages, boolean byCount, int direction, long start, int limit) {}
+	private record CachedSeries(List<Document> rows, long total, long created) {}
+	private final Map<SeriesWindow, CachedSeries> seriesCache = Collections.synchronizedMap(
+			new LinkedHashMap<>(32, 0.75f, true) {
+				@Override
+				protected boolean removeEldestEntry(Map.Entry<SeriesWindow, CachedSeries> eldest) {
+					return size() > 32;
+				}
+			});
 
 	private static final Set<String> ALLOWED_SORT_FIELDS = new LinkedHashSet<>(Arrays.asList(
 			"count", "title", "path", "pubDate", "pages", "rating", "lastModified", "_id", "id"
@@ -165,9 +150,8 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 	@Override
 	public List<BookMongoEntity> findSummary(Search search, int page, int size, String sort, String order) {
 		Sort sorting = Sort.by(resolveDirection(order), resolveSortField(sort));
-		if ("title".equals(sort) || ("pubDate".equals(sort) && search != null
-				&& (StringUtils.isNotBlank(search.getAuthor()) || StringUtils.isNotBlank(search.getExactAuthor())))) {
-			// Keep pages stable when titles or publication dates are equal.
+		// Adjacent pages need a unique tie breaker, including ratings and publication dates.
+		if (!"_id".equals(resolveSortField(sort))) {
 			sorting = sorting.and(Sort.by(resolveDirection(order), "_id"));
 		}
 		Query query = buildSearchQuery(search).with(PageRequest.of(page, size, sorting));
@@ -312,102 +296,53 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 
 	@Override
 	public Map<String, Long> getNumBooksBySerie(List<String> languages, int page, int size, String sort, String order) {
-		String key = (languages == null ? "" : String.join(",", languages)) + ":" + page + ":" + size + ":" + sort + ":" + order;
-		CachedNumBooksBySerie cached = numBooksBySerieCache.get(key);
-		if (cached != null && !cached.isExpired()) {
-			return cached.map();
-		}
-
-		Map<String, Long> map = new LinkedHashMap<>();
-
-		List<Document> list = Arrays.asList(
-				new Document("$match", buildSerieMatchDocument(languages)),
-				new Document("$project", new Document("serie.name", 1L).append("_id", 0L)),
-				new Document("$group", new Document("_id", "$serie.name").append("count", new Document("$sum", 1L))),
-				new Document("$sort", new Document("numBooks".equals(sort) ? "count" : "_id", "asc".equalsIgnoreCase(order) ? 1 : -1)),
-				new Document("$skip", page * size), new Document("$limit", size));
-
-		AggregateIterable<Document> data = mongoTemplate.getCollection(collectionName).aggregate(list);
-
-		Iterator<Document> it = data.iterator();
-		while (it.hasNext()) {
-			Document document = it.next();
-			String serie = document.get("_id").toString();
-			Long numBooks = Long.parseLong(document.get("count").toString());
-			map.put(serie, numBooks);
-		}
-
-		numBooksBySerieCache.put(key, new CachedNumBooksBySerie(map, System.currentTimeMillis()));
-		return map;
+		return getSeriesPage(languages, page, size, sort, order).items();
 	}
 
 	@Override
 	public Long getNumSeries(List<String> languages) {
-		String key = languages == null ? "" : String.join(",", languages);
-		CachedNumSeries cached = numSeriesCache.get(key);
-		if (cached != null && !cached.isExpired()) {
-			return cached.count();
-		}
-
-		Long ret = 0L;
-		List<Document> list = Arrays.asList(
-				new Document("$match", buildSerieMatchDocument(languages)),
-				new Document("$project", new Document("serie.name", 1L).append("_id", 0L)),
-				new Document("$group", new Document("_id", "$serie.name").append("count", new Document("$sum", 1L))),
-				new Document("$count", "count"));
-
-		AggregateIterable<Document> data = mongoTemplate.getCollection(collectionName).aggregate(list);
-		if (data.iterator().hasNext()) {
-			ret = Long.parseLong(data.iterator().next().get("count").toString());
-		}
-
-		numSeriesCache.put(key, new CachedNumSeries(ret, System.currentTimeMillis()));
-		return ret;
+		return getSeriesPage(languages, 0, 1, "name", "asc").total();
 	}
 
 	@Override
 	public SeriePageData getSeriesPage(List<String> languages, int page, int size, String sort, String order) {
-		String key = (languages == null ? "" : String.join(",", languages)) + ":" + page + ":" + size + ":" + sort + ":" + order;
-		CachedSeriesPage cached = seriesPageCache.get(key);
-		if (cached != null && !cached.isExpired()) {
-			return cached.data();
+		if (page < 0 || size < 1) throw new IllegalArgumentException("Invalid series page");
+		long offset = (long) page * size;
+		int limit = size * Math.max(1, 500 / size);
+		long start = offset - offset % limit;
+		List<String> filters = languages == null ? List.of() : languages.stream().distinct().sorted().toList();
+		SeriesWindow key = new SeriesWindow(filters, "numBooks".equals(sort),
+				"asc".equalsIgnoreCase(order) ? 1 : -1, start, limit);
+		CachedSeries cached = seriesCache.get(key);
+		if (cached == null || System.currentTimeMillis() - cached.created() >= SERIES_CACHE_TTL_MS) {
+			cached = loadSeriesWindow(key);
+			if (limit <= 500) seriesCache.put(key, cached);
 		}
-
 		Map<String, Long> items = new LinkedHashMap<>();
+		int from = (int) (offset - start);
+		for (int i = from; i < Math.min(from + size, cached.rows().size()); i++) {
+			Document row = cached.rows().get(i);
+			items.put(row.getString("_id"), ((Number) row.get("count")).longValue());
+		}
+		return new SeriePageData(items, cached.total());
+	}
 
-		List<Document> list = Arrays.asList(
-				new Document("$match", buildSerieMatchDocument(languages)),
-				new Document("$project", new Document("serie.name", 1L).append("_id", 0L)),
+	private CachedSeries loadSeriesWindow(SeriesWindow key) {
+		Document sort = new Document();
+		if (key.byCount()) sort.append("count", key.direction());
+		sort.append("_id", key.direction());
+		List<Document> pipeline = List.of(
+				new Document("$match", buildSerieMatchDocument(key.languages())),
+				new Document("$project", new Document("serie.name", 1).append("_id", 0)),
 				new Document("$group", new Document("_id", "$serie.name").append("count", new Document("$sum", 1L))),
-				new Document("$facet", new Document("items", Arrays.asList(
-						new Document("$sort", new Document("numBooks".equals(sort) ? "count" : "_id", "asc".equalsIgnoreCase(order) ? 1 : -1)),
-						new Document("$skip", page * size),
-						new Document("$limit", size)
-				)).append("total", Arrays.asList(
-						new Document("$count", "count")
-				)))
-		);
-
-		Document facet = mongoTemplate.getCollection(collectionName).aggregate(list).first();
-		if (facet == null) {
-			SeriePageData empty = new SeriePageData(items, 0L);
-			seriesPageCache.put(key, new CachedSeriesPage(empty, System.currentTimeMillis()));
-			return empty;
-		}
-
-		List<Document> itemDocuments = facet.getList("items", Document.class, Collections.emptyList());
-		for (Document document : itemDocuments) {
-			String serie = String.valueOf(document.get("_id"));
-			Long numBooks = Long.parseLong(String.valueOf(document.get("count")));
-			items.put(serie, numBooks);
-		}
-
-		List<Document> totalDocuments = facet.getList("total", Document.class, Collections.emptyList());
-		long total = totalDocuments.isEmpty() ? 0L : Long.parseLong(String.valueOf(totalDocuments.get(0).get("count")));
-
-		SeriePageData result = new SeriePageData(items, total);
-		seriesPageCache.put(key, new CachedSeriesPage(result, System.currentTimeMillis()));
-		return result;
+				new Document("$facet", new Document("items", List.of(
+						new Document("$sort", sort), new Document("$skip", key.start()), new Document("$limit", key.limit())))
+						.append("total", List.of(new Document("$count", "count")))));
+		Document facet = mongoTemplate.getCollection(collectionName).aggregate(pipeline).first();
+		if (facet == null) return new CachedSeries(List.of(), 0, System.currentTimeMillis());
+		List<Document> totals = facet.getList("total", Document.class);
+		long total = totals.isEmpty() ? 0 : ((Number) totals.getFirst().get("count")).longValue();
+		return new CachedSeries(facet.getList("items", Document.class), total, System.currentTimeMillis());
 	}
 
 	@Override
@@ -646,9 +581,7 @@ public class CustomBookRepositoryImpl implements CustomBookRepository {
 
 	@Override
 	public void clearCache() {
-		seriesPageCache.clear();
-		numSeriesCache.clear();
-		numBooksBySerieCache.clear();
+		seriesCache.clear();
 	}
 
 }

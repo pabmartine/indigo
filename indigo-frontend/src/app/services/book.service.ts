@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { Book } from '../domain/book';
 import { BookSummaryPage } from '../domain/bookSummaryPage';
@@ -43,7 +43,15 @@ export class BookService {
   public getAllSummaryPage(adv_search: Search, page: number,
     size: number,
     sort: string,
-    order: string): Observable<BookSummaryPage> {
+    order: string, knownTotal = 0): Observable<BookSummaryPage> {
+    // Reuse a total only for interior pages of the same search.
+    if (page > 0 && (page + 1) * size < knownTotal) {
+      return this.getAllSummary(adv_search, page, size, sort, order).pipe(
+        switchMap((items: Book[]) => items.length === size
+          ? of({ items, page, size, total: knownTotal })
+          : this.getAllSummaryPage(adv_search, page, size, sort, order))
+      );
+    }
     let url = this.endpoint + "/all/advance/summary/page?" + "page=" + page + "&size=" + size + "&sort=" + sort + "&order=" + order;
     return this.http.post<BookSummaryPage>(url, adv_search);
   }
@@ -92,7 +100,7 @@ export class BookService {
   }
 
   getFavorites(user: string): Observable<any> {
-    return this.http.get(this.endpoint + "/favorites?user=" + user);
+    return this.http.get(this.endpoint + "/favorites", { params: { user, summary: "true" } });
   }
 
   addFavorite(book: string, user: string): Observable<any> {

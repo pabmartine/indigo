@@ -48,40 +48,47 @@ public class MongoIndexInitializer implements ApplicationRunner {
 	@Override
 	public void run(ApplicationArguments args) {
 		// With automatic creation disabled, retain all declared indexes, including text and unique indexes.
+		var indexes = new java.util.HashMap<Class<?>, List<Document>>();
 		var context = mongoTemplate.getConverter().getMappingContext();
 		var resolver = new MongoPersistentEntityIndexResolver(context);
 		for (var entity : context.getPersistentEntities()) {
 			if (entity.isAnnotationPresent(org.springframework.data.mongodb.core.mapping.Document.class)) {
 				for (IndexDefinition index : resolver.resolveIndexFor(entity.getType())) {
-					ensureIndex(entity.getType(), index);
+					ensureIndex(indexes, entity.getType(), index);
 				}
 			}
 		}
 		for (Class<?> type : List.of(AuthorMongoEntity.class, TagMongoEntity.class)) {
-			ensureIndex(type, new Index().on("numBooks.total", Sort.Direction.DESC));
+			ensureIndex(indexes, type, new Index().on("numBooks.total", Sort.Direction.DESC));
 			for (String sort : List.of("name", "numBooks.total")) {
-				ensureIndex(type, new Index().on("catalogLanguages", Sort.Direction.ASC)
+				ensureIndex(indexes, type, new Index().on(sort, Sort.Direction.ASC).on("_id", Sort.Direction.ASC));
+				ensureIndex(indexes, type, new Index().on("catalogLanguages", Sort.Direction.ASC)
 						.on(sort, Sort.Direction.ASC).on("_id", Sort.Direction.ASC));
 			}
 		}
-		ensureIndex(BookMongoEntity.class,
+		for (String sort : List.of("rating", "pubDate")) {
+			ensureIndex(indexes, BookMongoEntity.class, new Index().on(sort, Sort.Direction.ASC).on("_id", Sort.Direction.ASC));
+			ensureIndex(indexes, BookMongoEntity.class, new Index().on("languages", Sort.Direction.ASC)
+					.on(sort, Sort.Direction.ASC).on("_id", Sort.Direction.ASC));
+		}
+		ensureIndex(indexes, BookMongoEntity.class,
 				new Index().on("serie.name", Sort.Direction.ASC).on("serie.index", Sort.Direction.ASC));
-		ensureIndex(BookMongoEntity.class, new Index().on("authors", Sort.Direction.ASC));
-		ensureIndex(BookMongoEntity.class, new Index().on("languages", Sort.Direction.ASC)
+		ensureIndex(indexes, BookMongoEntity.class, new Index().on("authors", Sort.Direction.ASC));
+		ensureIndex(indexes, BookMongoEntity.class, new Index().on("languages", Sort.Direction.ASC)
 				.on("serie.name", Sort.Direction.ASC));
-		ensureIndex(BookMongoEntity.class, new Index().on("ratingAverage", Sort.Direction.ASC));
-		ensureIndex(BookMongoEntity.class, new Index().on("ratingAverage", Sort.Direction.ASC)
+		ensureIndex(indexes, BookMongoEntity.class, new Index().on("ratingAverage", Sort.Direction.ASC));
+		ensureIndex(indexes, BookMongoEntity.class, new Index().on("ratingAverage", Sort.Direction.ASC)
 				.on("lastMetadataSync", Sort.Direction.ASC));
-		ensureIndex(BookMongoEntity.class, new Index().on("lastMetadataSync", Sort.Direction.ASC));
-		ensureIndex(BookMongoEntity.class, new Index().on("openLibraryWorkId", Sort.Direction.ASC));
-		ensureIndex(BookMongoEntity.class, new Index().on("title", Sort.Direction.ASC)
+		ensureIndex(indexes, BookMongoEntity.class, new Index().on("lastMetadataSync", Sort.Direction.ASC));
+		ensureIndex(indexes, BookMongoEntity.class, new Index().on("openLibraryWorkId", Sort.Direction.ASC));
+		ensureIndex(indexes, BookMongoEntity.class, new Index().on("title", Sort.Direction.ASC)
 				.named("import_title_ci").collation(org.springframework.data.mongodb.core.query.Collation.of("en").strength(2)));
 		// These outbox collections use Documents, so annotation-based index discovery cannot see them.
 		mongoTemplate.indexOps("pendingImports").ensureIndex(new Index().on("source", Sort.Direction.ASC)
 				.on("createdAt", Sort.Direction.DESC));
 		try {
-			List<String> languages = bookRepository.getBookLanguages();
 			if (warmUpOnStartup) {
+				List<String> languages = bookRepository.getBookLanguages();
 				// Explicit opt-in on the startup thread, never the JVM common pool.
 				authorRepository.count(List.of());
 				tagRepository.count(List.of());
@@ -96,12 +103,13 @@ public class MongoIndexInitializer implements ApplicationRunner {
 		}
 	}
 
-	void ensureIndex(Class<?> type, IndexDefinition index) {
+	private void ensureIndex(java.util.Map<Class<?>, List<Document>> indexes, Class<?> type, IndexDefinition index) {
 		try {
-			List<Document> existing = mongoTemplate.getCollection(mongoTemplate.getCollectionName(type))
-					.listIndexes().into(new ArrayList<>());
+			List<Document> existing = indexes.computeIfAbsent(type, key -> mongoTemplate.getCollection(mongoTemplate.getCollectionName(type))
+					.listIndexes().into(new ArrayList<>()));
 			if (existing.stream().noneMatch(current -> equivalent(current, index))) {
 				mongoTemplate.indexOps(type).ensureIndex(index);
+				indexes.remove(type);
 			}
 		}
 		catch (Exception e) {

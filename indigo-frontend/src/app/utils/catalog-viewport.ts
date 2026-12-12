@@ -18,7 +18,7 @@ export class CatalogViewport {
 
   start(): void {
     this.intersection = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) this.loadMore();
+      if (!this.stopped && entries.some(entry => entry.isIntersecting)) this.loadMore();
     }, { rootMargin: '200px 0px' });
     this.intersection.observe(this.sentinel);
     this.resize = new ResizeObserver(() => this.refresh());

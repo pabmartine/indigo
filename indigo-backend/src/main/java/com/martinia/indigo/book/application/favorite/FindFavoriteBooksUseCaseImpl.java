@@ -29,6 +29,15 @@ public class FindFavoriteBooksUseCaseImpl implements FindFavoriteBooksUseCase {
 
 	@Override
 	public List<Book> getFavoriteBooks(String user) {
+		return favorites(user, false);
+	}
+
+	@Override
+	public List<Book> getFavoriteSummaries(String user) {
+		return favorites(user, true);
+	}
+
+	private List<Book> favorites(String user, boolean summary) {
 		List<String> paths = userRepository.findByUsername(user)
 				.map(entity -> entity.getFavoriteBooks()).orElseGet(List::of);
 		if (paths.isEmpty()) {
@@ -36,7 +45,9 @@ public class FindFavoriteBooksUseCaseImpl implements FindFavoriteBooksUseCase {
 		}
 
 		Map<String, Book> booksByPath = new HashMap<>();
-		for (BookMongoEntity entity : bookRepository.findByPathIn(paths)) {
+		List<BookMongoEntity> entities = summary ? bookRepository.findSummariesByPathIn(paths)
+				: bookRepository.findByPathIn(paths);
+		for (BookMongoEntity entity : entities) {
 			booksByPath.put(entity.getPath(), bookMongoMapper.entity2Domain(entity));
 		}
 		return paths.stream().map(booksByPath::get).toList();

@@ -17,6 +17,21 @@ import static org.mockito.Mockito.*;
 
 class CategoryMaintenanceTest {
   @Test
+  void populatedCatalogSkipsBookScanUnlessExplicitlyRequested() {
+    var books = mock(BookRepository.class);
+    var tags = mock(TagRepository.class);
+    when(tags.hasCategories()).thenReturn(true);
+    var useCase = new SaveTagEpubFileEventUseCaseImpl();
+    ReflectionTestUtils.setField(useCase, "bookRepository", books);
+    ReflectionTestUtils.setField(useCase, "tagRepository", tags);
+    useCase.rebuildOnStartup();
+    verifyNoInteractions(books);
+    ReflectionTestUtils.setField(useCase, "rebuildCategoriesOnStartup", true);
+    useCase.rebuildOnStartup();
+    verify(books).findCategoryBatch(null);
+  }
+
+  @Test
   void optionalReconciliationContinuesAcrossBatchesAndUsesPartialUpdates(
       @org.junit.jupiter.api.io.TempDir java.nio.file.Path root) throws Exception {
     try (var zip = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(root.resolve("book.epub")))) {

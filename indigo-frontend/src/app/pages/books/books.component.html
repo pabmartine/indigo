@@ -112,7 +112,7 @@
           </div>
         </div>
       </div>
-      <div class="catalog-sentinel" [hidden]="!isMobileGrid" aria-hidden="true"></div>
+      <div class="catalog-sentinel" aria-hidden="true"></div>
     </div>
 
     <!-- List View -->
@@ -123,7 +123,7 @@
                                  maxBufferPx="1200"
                                  (scrolledIndexChange)="onVirtualScrollIndexChange($event)">
       <div *cdkVirtualFor="let book of books || []; trackBy: trackByBookId"
-           class="book-list-item"
+           class="book-list-item" [style.height.px]="listItemSize"
            (click)="showDetails(book)">
         <app-book-cover class="book-list-cover-scene"
                         [title]="book.title"
@@ -157,11 +157,6 @@
         </div>
       </div>
     </cdk-virtual-scroll-viewport>
-    <div *ngIf="!loadsMoreOnScroll && total" class="library-catalog-footer">
-      <span>Mostrando {{ firstBook + 1 }}–{{ firstBook + books.length }} de {{ total | number }} libros</span>
-      <p-paginator [first]="firstBook" [rows]="size" [totalRecords]="total" [pageLinkSize]="3"
-                   (onPageChange)="changePage($event.page)"></p-paginator>
-    </div>
   </div>
 
 </div>

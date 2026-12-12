@@ -61,15 +61,11 @@ export class MyMissingTranslationHandler implements MissingTranslationHandler {
 }
 
 export function mapLanguageCode(languageCode: string): string {
-  if (languageCode === 'es') {
-    return 'es-ES';
-  } else if (languageCode === 'en') {
-    return 'en-GB';
-  } else if (languageCode === 'FR') {
-    return 'fr-FR';
-  }
-  // Si no hay coincidencia, devuelve el código original
-  return languageCode;
+  const locales: Record<string, string> = {
+    es: 'es-ES', en: 'en-GB', fr: 'fr-FR', ca: 'ca-ES',
+    de: 'de-DE', it: 'it-IT', pt: 'pt-PT', sv: 'sv-SE'
+  };
+  return locales[languageCode.split('-')[0].toLowerCase()] || 'en-GB';
 }
 
 export function appInitializerFactory(translateService: TranslateService, injector: Injector): () => Promise<any> {
@@ -80,15 +76,9 @@ export function appInitializerFactory(translateService: TranslateService, inject
     // Esperar hasta que la ubicación se haya inicializado
     locationInitialized.then(() => {
 
-      // Obtener el lenguaje del navegador del usuario
-      const browserLanguage = window.navigator.language;
-
-      // Mapear el código de lenguaje utilizando la función
-      const mappedLanguage = mapLanguageCode(browserLanguage);
-
-      // Usar el idioma almacenado en el almacenamiento local o el idioma mapeado,
-      // y suscribirse al resultado
-      translateService.use(localStorage.getItem("language") || mappedLanguage)
+      const language = injector.get(AuthStateService).getCurrentUser()?.language
+        || localStorage.getItem('language') || window.navigator.language;
+      translateService.use(mapLanguageCode(language))
       .pipe(take(1))
       .subscribe({
         next: () => {

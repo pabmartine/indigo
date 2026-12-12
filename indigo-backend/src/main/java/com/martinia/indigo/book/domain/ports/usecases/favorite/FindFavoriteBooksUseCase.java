@@ -6,6 +6,8 @@ import java.util.List;
 
 public interface FindFavoriteBooksUseCase {
 
+	List<Book> getFavoriteSummaries(String user);
+
 	List<Book> getFavoriteBooks(String user);
 
 }

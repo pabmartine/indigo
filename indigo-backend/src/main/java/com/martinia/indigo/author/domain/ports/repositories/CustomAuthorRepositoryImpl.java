@@ -82,6 +82,11 @@ public class CustomAuthorRepositoryImpl implements CustomAuthorRepository {
 	@Override
 	public List<AuthorMongoEntity> findSummary(List<String> languages, Pageable page) {
 		Query query = buildLanguageQuery(languages).with(page);
+		page.getSort().stream().findFirst().ifPresent(order -> {
+			if (!"_id".equals(order.getProperty()) && !"id".equals(order.getProperty())) {
+				query.with(org.springframework.data.domain.Sort.by(order.getDirection(), "_id"));
+			}
+		});
 		query.fields().include("_id").include("name").include("sort").include("numBooks");
 		return mongoTemplate.find(query, AuthorMongoEntity.class);
 	}

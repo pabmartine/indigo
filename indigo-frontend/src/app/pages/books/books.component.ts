@@ -7,7 +7,6 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  HostListener,
   NgZone,
   OnDestroy,
   OnInit,
@@ -17,8 +16,8 @@ import { ActivatedRoute, NavigationEnd, Router } from "@angular/router"
 import { TranslateService } from "@ngx-translate/core"
 import { MessageService } from "primeng/api"
 import { SelectItem } from "primeng/api/selectitem"
-import { combineLatest, Observable, Subject } from "rxjs"
-import { catchError, debounceTime, filter, takeUntil, tap } from "rxjs/operators"
+import { combineLatest, Subject } from "rxjs"
+import { catchError, debounceTime, filter, takeUntil } from "rxjs/operators"
 import { of } from "rxjs"
 import { Author } from "src/app/domain/author"
 import { Book } from "src/app/domain/book"
@@ -56,7 +55,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
     const sentinel = grid.nativeElement.querySelector<HTMLElement>('.catalog-sentinel')!
     this.catalogViewport = new CatalogViewport(grid.nativeElement, sentinel, () => {
-      if (this.isMobileGrid) this.ngZone.run(() => this.onScroll())
+      this.ngZone.run(() => this.onScroll())
     })
     this.ngZone.runOutsideAngular(() => this.catalogViewport!.start())
   }
@@ -72,7 +71,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private page: number = 0
   size = 20
-  firstBook = 0
+  private exhausted = false
   private sort: string = 'id'
   private order: string = 'desc'
 
@@ -93,9 +92,6 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
   user: any = {}
 
-  private bookCache = new Map<string, BookWithTempImage[]>()
-  private cacheOrder: string[] = []
-  private readonly maxCacheEntries = 5
   private favoritesCache: BookWithTempImage[] | null = null
   private filtersKey: string = "default"
   private ignoreNextRouteSearch = false
@@ -106,22 +102,6 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
   showDetail = false
   showAuthorDetail = false
   isListView = false
-  isMobileGrid = false
-
-  get loadsMoreOnScroll(): boolean {
-    return this.isListView || this.isMobileGrid
-  }
-
-  @HostListener('window:resize')
-  updateMobileGrid(): void {
-    const mobile = window.innerWidth <= 600
-    if (mobile === this.isMobileGrid) return
-    this.isMobileGrid = mobile
-    if (!this.isListView) {
-      this.books = []
-      this.changePage(0)
-    }
-  }
   isScrolling = false
   listItemSize = 210
 
@@ -179,7 +159,6 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     this.destroy$.next()
     this.destroy$.complete()
     this.searchChanged$.complete()
-    this.resetCache()
     if (this.favoritesCache) {
       this.favoritesCache = null
     }
@@ -200,11 +179,10 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private initializeScreenSize(): void {
     if (typeof window !== 'undefined') {
-      this.isMobileGrid = window.innerWidth <= 600
-      if (this.isMobileGrid) {
+      if (window.innerWidth <= 600) {
         this.size = 10
         this.listItemSize = 190
-      } else if (window.screen.width < 1024) {
+      } else if (window.innerWidth < 1024) {
         this.size = 20
         this.listItemSize = 200
       } else {
@@ -219,7 +197,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     this.authorInfo = null
     this.title = this.translate.instant('locale.books.title')
     this.page = 0
-    this.firstBook = 0
+    this.exhausted = false
     this.sort = 'id'
     this.order = 'desc'
     this.selectedSort = 'id,desc'
@@ -400,14 +378,13 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     }
 
     this.page = 0
-    this.firstBook = 0
+    this.exhausted = false
     this.books.length = 0
-    this.resetCache()
     this.getAll()
   }
 
   onScroll(): void {
-    if (this.total > 0 && this.books.length < this.total && this.page > 0 && !this.isScrolling) {
+    if (!this.exhausted && this.total > 0 && this.books.length < this.total && this.page > 0 && !this.isScrolling) {
       this.getAll()
     }
   }
@@ -417,41 +394,10 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
       return
     }
 
-    const preloadThreshold = 8
+    const preloadThreshold = Math.max(8, Math.ceil(window.innerHeight / this.listItemSize) + 2)
     if (index + preloadThreshold >= this.books.length) {
       this.onScroll()
     }
-  }
-
-  private fetchCountAndUpdateTitle(): Observable<any> {
-    if (!this.adv_search) {
-      this.adv_search = new Search()
-    }
-    this.filtersKey = this.createFiltersKey(this.adv_search)
-
-    // CRUCIAL: Asegurar que los idiomas estén configurados - use fallback chain
-    this.adv_search.languages = normalizeBookLanguages(this.user?.languageBooks || this.authState.getLanguageBooks())
-
-    return this.bookService.count(this.adv_search).pipe(
-      tap((data) => {
-        this.total = data
-        this.updateTitle()
-        this.cdr.detectChanges()
-      }),
-      catchError((error) => {
-        console.error('Error fetching count:', error)
-        this.messageService.clear()
-        this.messageService.add({
-          severity: "error",
-          summary: "Error",
-          detail: "Error loading book count",
-          closable: true,
-          life: 5000,
-        })
-        return of(null) // Retornar null en caso de error
-      }),
-      takeUntil(this.destroy$)
-    )
   }
 
   private updateTitle(): void {
@@ -487,23 +433,13 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
 
     // CRUCIAL: Asegurar que los idiomas estén configurados - use fallback chain
     this.adv_search.languages = normalizeBookLanguages(this.user?.languageBooks || this.authState.getLanguageBooks())
-    this.filtersKey = this.createFiltersKey(this.adv_search)
-
-    const cacheKey = this.createPageCacheKey(this.page)
-
-    if (this.bookCache.has(cacheKey)) {
-      const cachedData = this.bookCache.get(cacheKey)!
-      this.books = this.loadsMoreOnScroll ? [...this.books, ...cachedData] : [...cachedData]
-      this.page++
-      this.cdr.detectChanges()
-      this.restoreScrollPosition()
-      this.catalogViewport?.refresh()
-      return
-    }
+    const filters = this.createFiltersKey(this.adv_search)
+    if (filters !== this.filtersKey) this.total = 0
+    this.filtersKey = filters
 
     this.isScrolling = true
     this.bookService
-      .getAllSummaryPage(this.adv_search, this.page, this.size, this.sort, this.order)
+      .getAllSummaryPage(this.adv_search, this.page, this.size, this.sort, this.order, this.total)
       .pipe(takeUntil(this.searchChanged$), takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
@@ -511,18 +447,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
           this.updateTitle()
 
           const data = response.items || []
-          const lastPage = Math.max(0, Math.ceil(this.total / this.size) - 1)
-          if (!data.length && !this.loadsMoreOnScroll && this.page > lastPage) {
-            this.changePage(lastPage)
-            return
-          }
-          if (!data.length) {
-            if (!this.loadsMoreOnScroll || this.page === 0) this.books = []
-            this.cdr.detectChanges()
-            this.isScrolling = false
-            return
-          }
-
+          this.exhausted = data.length < this.size || (this.page + 1) * this.size >= this.total
           const booksWithTempData: BookWithTempImage[] = data.map((book) => {
             const processedBook: BookWithTempImage = { ...book }
             const coverUrl = this.bookService.buildCoverImageUrl(book.id)
@@ -542,12 +467,11 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
             return processedBook
           })
 
-          this.books = this.loadsMoreOnScroll ? [...this.books, ...booksWithTempData] : booksWithTempData
+          this.books = [...this.books, ...booksWithTempData]
           this.page++
           this.cdr.detectChanges()
           this.restoreScrollPosition()
 
-          this.storeInCache(cacheKey, booksWithTempData)
           this.isScrolling = false
           this.catalogViewport?.refresh()
         },
@@ -659,12 +583,6 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
         authors: book.authors || []
       }
 
-      this.bookCache.forEach((cachedBooks, key) => {
-        const cachedIndex = cachedBooks.findIndex((cb) => cb.id === book.id)
-        if (cachedIndex !== -1) {
-          cachedBooks[cachedIndex] = { ...this.books[index] }
-        }
-      })
       this.cdr.detectChanges()
     }
 
@@ -696,11 +614,6 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
       this.total = Math.max(0, this.total - 1)
       foundAndDeleted = true
     }
-    this.bookCache.forEach((cachedBooks) => {
-      const cachedIndex = cachedBooks.findIndex((cb) => cb.id === bookId)
-      if (cachedIndex !== -1) cachedBooks.splice(cachedIndex, 1)
-    })
-
     const favIndex = this.favorites.findIndex((b) => b.id === bookId)
     if (favIndex !== -1) {
       this.favorites.splice(favIndex, 1)
@@ -817,7 +730,7 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     this.isScrolling = false
     this.total = 0
     this.page = 0
-    this.firstBook = 0
+    this.exhausted = false
 
     const storedSort = sessionStorage.getItem("books_order")
     if (storedSort && this.sorts && this.sorts.length > 0 && this.sorts.some((s) => s && s.value === storedSort)) {
@@ -840,7 +753,6 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     }
 
     this.books.length = 0
-    this.resetCache()
     this.cdr.detectChanges()
   }
 
@@ -915,48 +827,12 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     return !!value && Array.isArray(value) && value.length > 0
   }
 
-  private resetCache(): void {
-    this.bookCache.clear()
-    this.cacheOrder = []
-  }
-
   private createFiltersKey(search: Search | null): string {
     if (!search) {
       return "default"
     }
 
-    const {
-      path = "",
-      title = "",
-      author = "",
-      serie = "",
-      selectedTags = [],
-      languages = [],
-      ini = "",
-      end = "",
-      min = "",
-      max = "",
-    } = search as any
-
-    const normalizedLanguages = Array.isArray(languages) ? [...languages].sort().join(",") : ""
-    const normalizedTags = Array.isArray(selectedTags) ? [...selectedTags].sort().join(",") : ""
-
-    return [path, title, author, serie, normalizedTags, normalizedLanguages, ini ?? "", end ?? "", min ?? "", max ?? ""].join("|")
-  }
-
-  private createPageCacheKey(page: number): string {
-    return `${this.filtersKey}-${page}-${this.size}-${this.sort}-${this.order}`
-  }
-
-  private storeInCache(key: string, data: BookWithTempImage[]): void {
-    this.bookCache.set(key, data)
-    this.cacheOrder.push(key)
-    if (this.cacheOrder.length > this.maxCacheEntries) {
-      const oldest = this.cacheOrder.shift()
-      if (oldest) {
-        this.bookCache.delete(oldest)
-      }
-    }
+    return JSON.stringify(search)
   }
 
   close(): void {
@@ -998,19 +874,9 @@ export class BooksComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.hasCatalogueFilter ? undefined : this.books?.[0]
   }
 
-  changePage(page: number): void {
-    this.searchChanged$.next()
-    this.isScrolling = false
-    this.page = page
-    this.firstBook = page * this.size
-    this.getAll()
-  }
-
   setView(isList: boolean): void {
     if (this.isListView === isList) return
     this.isListView = isList
-    this.books = []
-    this.changePage(0)
     this.cdr.detectChanges()
   }
 }

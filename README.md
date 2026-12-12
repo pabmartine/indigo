@@ -153,15 +153,18 @@ El catálogo de categorías se reconstruye en lotes de 100 libros, recorriendo
 `_id` sin saltos por offset y solicitando únicamente categorías e idiomas. La
 memoria del proceso depende del lote y del número de categorías, no de todas
 las portadas de la biblioteca. Los contadores que no cambian no se vuelven a
-escribir. Sigue siendo un recorrido completo al arrancar y al terminar un lote
-de importación, por lo que bibliotecas grandes siguen requiriendo tiempo de I/O.
+escribir. Al arrancar solo se recorre la biblioteca si faltan todas las categorías
+o se solicita una reparación. Tras cambios externos en MongoDB, activar
+`BOOK_LIBRARY_REBUILD_CATEGORIES_ON_STARTUP=true` durante un arranque para
+recalcular los contadores sin leer los EPUB. Los lotes de importación siguen
+reconstruyendo el catálogo al terminar.
 
 La revisión de los archivos EPUB durante el arranque queda desactivada por
 defecto. Para reparar categorías e identificadores desde los EPUB, establecer
 `BOOK_LIBRARY_RECONCILE_CATEGORIES_ON_STARTUP=true` y reiniciar; después se puede
 volver a desactivar. Esta revisión también lee MongoDB en lotes de 100 y solo
-actualiza los campos modificados. El catálogo se reconstruye independientemente
-de esa opción. La importación normal sigue leyendo los metadatos de cada EPUB.
+actualiza los campos modificados. La reconciliación incluye la reconstrucción
+del catálogo. La importación normal sigue leyendo los metadatos de cada EPUB.
 
 Similares y recomendaciones emplean proyecciones y actualizaciones parciales
 para evitar transferir portadas que no necesitan. Las imágenes siguen en Base64.

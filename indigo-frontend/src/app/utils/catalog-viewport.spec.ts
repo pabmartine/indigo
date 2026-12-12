@@ -44,6 +44,8 @@ describe('CatalogViewport', () => {
     expect(observer.observe).toHaveBeenCalledTimes(2);
     viewport.refresh();
     viewport.destroy();
+    callback([{ isIntersecting: true } as IntersectionObserverEntry], observer);
+    expect(more).toHaveBeenCalledTimes(1);
     tick(20);
     expect(observer.observe).toHaveBeenCalledTimes(2);
   }));

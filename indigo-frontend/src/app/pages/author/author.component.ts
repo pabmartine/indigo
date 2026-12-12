@@ -1,5 +1,6 @@
+import { CatalogViewport } from 'src/app/utils/catalog-viewport';
 import { normalizeBookLanguages } from 'src/app/utils/book-languages';
-import { Component, EventEmitter, ElementRef, HostListener, OnDestroy, Output, ChangeDetectorRef } from '@angular/core';
+import { Component, ViewChild, EventEmitter, ElementRef, HostListener, OnDestroy, Output, ChangeDetectorRef } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { Author } from 'src/app/domain/author';
 import { MessageService } from 'primeng/api';
@@ -41,6 +42,18 @@ export class AuthorComponent implements OnDestroy {
   private readonly pageSize = 24;
   private nextPage = 0;
   private booksRequest?: Subscription;
+  private bibliography?: CatalogViewport;
+
+  @ViewChild('bibliographyEnd') set bibliographyEnd(ref: ElementRef<HTMLElement> | undefined) {
+    this.bibliography?.destroy();
+    this.bibliography = undefined;
+    if (!ref) return;
+    const end = ref.nativeElement;
+    this.bibliography = new CatalogViewport(end.parentElement!, end, () => {
+      if (this.expandBooks && !this.booksLoadFailed) this.getAll();
+    });
+    this.bibliography.start();
+  }
   private openTimer?: ReturnType<typeof setTimeout>;
   private overflowTimer?: ReturnType<typeof setTimeout>;
 
@@ -63,6 +76,8 @@ export class AuthorComponent implements OnDestroy {
   }
 
   private cancelBookLoading(): void {
+    this.bibliography?.destroy();
+    this.expandBooks = false;
     this.booksRequest?.unsubscribe();
     this.isLoadingBooks = false;
     clearTimeout(this.openTimer);
@@ -260,6 +275,8 @@ export class AuthorComponent implements OnDestroy {
 
         this.books = [...this.books, ...processedBooks];
         this.nextPage++;
+        if (processedBooks.length < this.pageSize) this.total = this.books.length;
+        this.bibliography?.refresh();
         this.cdr.detectChanges();
 
         this.overflowTimer = setTimeout(() => {

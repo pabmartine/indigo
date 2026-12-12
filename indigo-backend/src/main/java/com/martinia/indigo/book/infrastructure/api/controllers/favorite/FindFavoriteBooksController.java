@@ -41,8 +41,9 @@ public class FindFavoriteBooksController {
 			})
 	@GetMapping(value = "/favorites", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<List<BookDto>> getFavoriteBooks(
-			@Parameter(description = "The username of the user", example = "john.doe") @RequestParam String user) {
-		List<Book> books = useCase.getFavoriteBooks(user);
+			@Parameter(description = "The username of the user", example = "john.doe") @RequestParam String user,
+			@RequestParam(defaultValue = "false") boolean summary) {
+		List<Book> books = summary ? useCase.getFavoriteSummaries(user) : useCase.getFavoriteBooks(user);
 		List<BookDto> booksDto = mapper.domains2Dtos(books);
 		return new ResponseEntity<>(booksDto, HttpStatus.OK);
 

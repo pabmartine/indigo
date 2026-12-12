@@ -62,6 +62,8 @@ class CatalogPerformanceIntegrationTest {
 					new Document("path", "no-recommendations"),
 					new Document("path", "null-recommendations").append("recommendations", null),
 					new Document("path", "failed-source").append("recommendations", List.of(b.toHexString()))));
+			template.getCollection("notifications").insertOne(new Document("user", "reader").append("type", "KINDLE")
+					.append("kindle", new Document("book", null)));
 			for (String path : List.of("source", "source", "source", "source2", "no-recommendations", "null-recommendations")) {
 				template.getCollection("notifications").insertOne(new Document("user", "reader").append("type", "KINDLE")
 						.append("status", "SEND").append("kindle", new Document("book", path)));
@@ -195,8 +197,17 @@ class CatalogPerformanceIntegrationTest {
 			var page = repository.getSeriesPage(List.of("en"), 0, 1, "_id", "asc");
 			assertThat(page.total()).isEqualTo(2);
 			assertThat(page.items()).containsExactlyEntriesOf(java.util.Map.of("A", 2L));
+			template.getCollection("books").insertOne(new Document("path", "new")
+					.append("serie", new Document("name", "AA")).append("languages", List.of("en")));
+			assertThat(repository.getNumSeries(List.of("en"))).isEqualTo(2);
 			assertThat(repository.getSeriesPage(List.of("en"), 1, 1, "_id", "asc").items())
 					.containsExactlyEntriesOf(java.util.Map.of("B", 1L));
+			repository.clearCache();
+			assertThat(repository.getNumBooksBySerie(List.of("en"), 1, 1, "name", "asc"))
+					.containsExactlyEntriesOf(java.util.Map.of("AA", 1L));
+			assertThat(repository.getNumSeries(List.of("en"))).isEqualTo(3);
+			assertThat(repository.getSeriesPage(List.of("en"), 1, 2, "numBooks", "desc").items())
+					.containsExactlyEntriesOf(java.util.Map.of("AA", 1L));
 			Document plan = template.executeCommand(new Document("explain", new Document("find", "books")
 					.append("filter", new Document("serie.name", new Document("$gt", ""))
 							.append("languages", new Document("$in", List.of("en", "eng"))))

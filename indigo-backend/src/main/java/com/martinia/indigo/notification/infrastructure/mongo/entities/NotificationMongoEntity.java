@@ -23,6 +23,7 @@ import java.util.Date;
 @Document(collection = "notifications")
 @CompoundIndexes({
 		@CompoundIndex(name = "user_type_idx", def = "{'user': 1, 'type': 1}"),
+		@CompoundIndex(name = "user_kindle_history_idx", def = "{'user': 1, 'type': 1, 'kindle.book': 1, 'status': 1}"),
 		@CompoundIndex(name = "user_readUser_idx", def = "{'user': 1, 'readUser': 1}")
 })
 public class NotificationMongoEntity implements Serializable {

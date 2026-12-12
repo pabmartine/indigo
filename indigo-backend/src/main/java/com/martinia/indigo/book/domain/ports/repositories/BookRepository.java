@@ -52,6 +52,10 @@ public interface BookRepository extends MongoRepository<BookMongoEntity, String>
 	@Query("{ 'path' : { $in: ?0 } }")
 	List<BookMongoEntity> findByPathIn(List<String> paths);
 
+	@Query(value = "{ 'path': { '$in': ?0 } }",
+			fields = "{ '_id': 1, 'path': 1, 'title': 1, 'authors': 1, 'tags': 1, 'rating': 1, 'serie': 1, 'languages': 1, 'pages': 1, 'pubDate': 1 }")
+	List<BookMongoEntity> findSummariesByPathIn(List<String> paths);
+
 	@Query(value = INCOMPLETE_METADATA_QUERY, fields = "{ '_id': 1 }")
 	List<BookMongoEntity> findBooksWithIncompleteMetadata();
 

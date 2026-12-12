@@ -82,6 +82,11 @@ public class CustomTagRepositoryImpl implements CustomTagRepository {
 	@Override
 	public List<TagMongoEntity> findSummary(List<String> languages, Pageable page) {
 		Query query = buildLanguageQuery(languages).with(page);
+		page.getSort().stream().findFirst().ifPresent(order -> {
+			if (!"_id".equals(order.getProperty()) && !"id".equals(order.getProperty())) {
+				query.with(org.springframework.data.domain.Sort.by(order.getDirection(), "_id"));
+			}
+		});
 		query.fields().include("_id").include("name").include("numBooks");
 		return mongoTemplate.find(query, TagMongoEntity.class);
 	}

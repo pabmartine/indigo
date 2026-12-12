@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy } from '@angular/core';
+import { Component, NgZone, OnDestroy } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { Router } from '@angular/router';
@@ -20,6 +20,7 @@ export class AppComponent implements OnDestroy {
 
   constructor(
     private router: Router,
+    private zone: NgZone,
     public translate: TranslateService,
     private authState: AuthStateService
   ){
@@ -28,18 +29,10 @@ export class AppComponent implements OnDestroy {
     translate.addLangs(['en-GB', 'fr-FR', 'es-ES']);
     translate.setDefaultLang('en-GB');
 
-    const user = this.authState.getCurrentUser();
-    if (user) {
-      translate.use(user.language);
-    } else {
-      const browserLang = translate.getBrowserLang();
-      translate.use(browserLang.match(/en-GB|fr-FR|es-ES/) ? browserLang : 'en-GB');
-    }
-
-
-
-    //Control for session idle
-    this.setTimeout();
+    this.zone.runOutsideAngular(() => {
+      window.addEventListener('mousemove', this.refreshUserState);
+      this.setTimeout();
+    });
     this.userInactive
       .pipe(takeUntil(this.destroy$))
       .subscribe(() => {
@@ -52,10 +45,10 @@ export class AppComponent implements OnDestroy {
 
   //Control for session idle
   setTimeout() {
-    this.userActivity = setTimeout(() => this.userInactive.next(undefined), 1800000);
+    this.userActivity = setTimeout(() => this.zone.run(() => this.userInactive.next(undefined)), 1800000);
   }
 
-  @HostListener('window:mousemove') refreshUserState() {
+  private readonly refreshUserState = () => {
     clearTimeout(this.userActivity);
     this.setTimeout();
   }
@@ -66,6 +59,8 @@ export class AppComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('mousemove', this.refreshUserState);
+    clearTimeout(this.userActivity);
     this.destroy$.next();
     this.destroy$.complete();
   }

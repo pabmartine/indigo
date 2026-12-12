@@ -66,7 +66,7 @@
         </div>
       </div>
     </div>
-    <div #scrollSentinel aria-hidden="true"></div>
+    <div #scrollSentinel style="height: 1px" aria-hidden="true"></div>
 
     <!-- Empty state -->
     <div *ngIf="!isLoading && (!books || books.length === 0)" class="empty-state">

@@ -128,3 +128,31 @@ No se eliminan los índices antiguos.
 Series añade un índice de idioma y nombre de serie y excluye `_id` de la proyección
 previa a agrupar, permitiendo resolver esa lectura desde el índice. La agrupación
 sigue recorriendo los libros coincidentes: no es una consulta de coste constante.
+
+## Comprobaciones de arranque y lectura en MongoDB 4.0.10
+
+Prueba local con 160.000 documentos sintéticos pequeños y `explain("executionStats")`.
+Las cifras miden trabajo del motor en una ejecución y excluyen HTTP, imágenes y renderizado.
+
+| Operación | Documentos examinados antes | Después |
+| --- | ---: | ---: |
+| Primeros 20 de 8.000 libros de un autor, orden descendente por fecha e identificador | 8.000 | 20 |
+| Primer lote de 500 con 10.000 libros pendientes de indexar al final de la colección | 10.000 | 500 |
+| Comprobación sin libros pendientes | 0 | 0 |
+| Historial de recomendaciones con 5.000 notificaciones Kindle válidas | 5.000 | 0 |
+
+El historial todavía recorre 5.000 claves. En esta prueba con documentos pequeños
+tardó 13 ms frente a 11 ms antes. Hay que medir la agregación completa con el
+historial real antes de atribuir una mejora de latencia a este cambio.
+
+Al desplegar, observar por separado el primer arranque que crea índices y un
+segundo arranque con los índices ya creados. Verificar los avisos de creación
+de índices y el registro de actualización del índice de búsqueda. Un catálogo
+de categorías existente evita la lectura de todos los libros salvo reparación
+explícita. Las importaciones siguen recorriendo los libros al cerrar el lote.
+
+Para localizar latencia en una instalación, comparar el tiempo de la petición
+en el navegador con los registros de resumen de libros, autores y categorías
+(`queryMs`, `countMs`, `mappingMs`) y recomendaciones (`preparationMs`,
+`aggregateMs`). Comparar la misma página, usuario, filtros e idioma, separando
+la primera petición de las siguientes y las peticiones de portadas.

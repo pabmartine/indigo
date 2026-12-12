@@ -10,6 +10,8 @@ book:
     # Carpeta donde se colocan los archivos EPUB pendientes de importar (por defecto /uploads dentro de la biblioteca).
     uploads: ${BOOK_LIBRARY_UPLOADS:${book.library.path}/uploads}
     #uploads: /home/pablo/Descargas/EPL_Descomprimido
+    # Reconstruir contadores tras cambios externos sin volver a leer los EPUB.
+    rebuild-categories-on-startup: ${BOOK_LIBRARY_REBUILD_CATEGORIES_ON_STARTUP:false}
     # Indica si se debe ejecutar una reconciliación/reparación de categorías y etiquetas en el arranque.
     reconcile-categories-on-startup: ${BOOK_LIBRARY_RECONCILE_CATEGORIES_ON_STARTUP:false}
 
